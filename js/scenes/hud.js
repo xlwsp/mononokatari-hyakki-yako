@@ -64,8 +64,9 @@
       this.skPow = this.add.text(0, 0, '', TR(11.5, '#ffe07a', '#10141f', 3)).setOrigin(0, 0.5).setDepth(3);
       this.sk2Txt = this.add.text(0, 0, '進化技', TR(9.5, '#ffd76a', '#10141f', 3)).setOrigin(0.5).setDepth(3).setVisible(false);
       this.skZone = this.add.zone(0, 0, 10, 10).setInteractive({ useHandCursor: true }).setDepth(5);
-      this.skZone.on('pointerdown', () => this.showInfo());
-      this.skZone.on('pointerover', () => this.showInfo());
+      // スマホ：右上の丸ボタンをタップで説明を開く／もう一度タップで閉じる。パソコン：マウスを乗せると出る
+      this.skZone.on('pointerdown', () => { if (this.skBtn && this.info) { this.closeInfo(); return; } this.showInfo(); });
+      this.skZone.on('pointerover', () => { if (!this.skBtn) this.showInfo(); });
 
       this.exitBtn = button(this, 0, 0, 74, 30, '退出', () => this.exit(), { color: C.gray, dark: C.grayDark, size: 14 });
       const bgmLabel = v => (v >= 1 ? '♪ 大' : v > 0 ? '♪ 小' : '♪ OFF');
@@ -88,7 +89,7 @@
 
       // レベルアップカード
       this.cards = null; this.cardSeq = -1; this.chosen = -1;
-      this.autoT = null; this.info = null; this.cardsHoldUntil = 0; // 前のプレイの残り（消えたタイマー・表示）を持ちこまない
+      this.autoT = null; this.info = null; this.cardsHoldUntil = 0; this.skI = null; this.skBtn = null; // 前のプレイの残り（消えたタイマー・表示）を持ちこまない
       this.input.keyboard.on('keydown', e => {
         if (!this.cards || e.repeat) return;
         const i = ['1', '2', '3'].indexOf(e.key);
@@ -592,6 +593,11 @@
     drawSkill(me) {
       const L = this.L, g = this.g;
       const def = GD.SPECIES[me.sp];
+      // スマホ：左下は移動に使うので、ランキングの左に丸いボタンだけ出す（スキルのたまり具合つき）
+      if (L.phone || L.portrait) { this.drawSkillBtn(me, def); return; }
+      this.skBtn = null;
+      if (this.skI) this.skI.setVisible(false);
+      [this.skName, this.skSub, this.skPow].forEach(t => t.setVisible(true));
       const w = Math.min(me.ev ? 300 : 270, L.w - 120), h = 70;
       const x = L.portrait ? (L.w - w) / 2 + 30 : 12, y = L.h - h - 14;
       this.panelG(g, x, y, w, h);
@@ -629,25 +635,59 @@
       this.skPos = { x, y, w };
     }
 
+    drawSkillBtn(me, def) {
+      const L = this.L, g = this.g, r = 26;
+      const cx = L.lb.x - 14 - r, cy = L.lb.y + r + 4;
+      this.skBtn = { cx, cy, r };
+      this.skPos = null;
+      [this.skName, this.skSub, this.skPow, this.sk2Txt].forEach(t => t.setVisible(false));
+      g.fillStyle(0x000000, 0.3); g.fillCircle(cx + 1, cy + 3, r + 4);
+      g.fillStyle(0x0b0f1c, 0.9); g.fillCircle(cx, cy, r + 2);
+      const ready = me.scd <= 0.02;
+      g.lineStyle(4, ready ? 0x7cff8a : 0x5a6a8a, 1); g.strokeCircle(cx, cy, r);
+      if (!ready) { g.lineStyle(4, 0xffd76a, 1); g.beginPath(); g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - me.scd)); g.strokePath(); }
+      const key = 'ic_' + me.sp + (me.ev ? '_e' : '');
+      if (this.skIcon.texture.key !== key) this.skIcon.setTexture(key);
+      this.skIcon.setPosition(cx, cy).setScale((r * 2 - 8) / this.skIcon.height);
+      // 進化スキル：右下の小さな輪（金＝使える）
+      const es = me.ev ? GD.EVO_SKILLS[me.sp] : null;
+      if (es) {
+        const ex = cx + r * 0.78, ey = cy + r * 0.78, er = 9, rd = (me.sc2 || 0) <= 0.02;
+        g.fillStyle(0x0b0f1c, 1); g.fillCircle(ex, ey, er);
+        g.lineStyle(3, rd ? 0xffd76a : 0x5a6a8a, 1); g.strokeCircle(ex, ey, er);
+        if (!rd) { g.lineStyle(3, 0xff9a3a, 1); g.beginPath(); g.arc(ex, ey, er, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * (1 - me.sc2)); g.strokePath(); }
+        else { g.fillStyle(0xffd76a, 1); g.fillCircle(ex, ey, 4); }
+      }
+      // 「i」の印（タップで説明が出るとわかるように）
+      g.fillStyle(0x3a6ad8, 1); g.fillCircle(cx - r * 0.78, cy - r * 0.78, 8);
+      if (!this.skI) this.skI = this.add.text(0, 0, 'i', TB(11, '#ffffff', '#10141f', 2)).setOrigin(0.5).setDepth(4);
+      this.skI.setPosition(cx - r * 0.78, cy - r * 0.78).setVisible(true);
+      const z = r * 2 + 14;
+      this.skZone.setPosition(cx, cy).setSize(z, z);
+      if (this.skZone.input) this.skZone.input.hitArea.setTo(0, 0, z, z);
+    }
+
     // 持っているカード：スキル欄の上に「⚔️攻撃×3」のように並べる
     drawCardBag() {
       const cards = this.gs.myCards || {}, L = this.L;
       const short = L.compact;
       const parts = UP_ORDER.filter(k => cards[k] > 0).map(k => `${UP_ICON[k]}${short ? '' : UP_SHORT[k]}×${cards[k]}${k === 'hp' ? '/30' : k === 'regen' ? '/20' : ''}`);
-      const key = parts.join(' ') + '|' + L.w + '|' + (this.skPos ? this.skPos.y : 0);
+      const key = parts.join(' ') + '|' + L.w + '|' + L.h + '|' + (this.skPos ? this.skPos.y : 0) + (this.skBtn ? 'b' : '');
       if (key === this.cardBagKey) return;
       this.cardBagKey = key;
       const g = this.cardBagG;
       g.clear();
-      if (!parts.length || !this.skPos) { this.cardBag.setText(''); this.bagTop = null; return; }
-      const w = Math.min(L.portrait ? L.w - 20 : 330, L.w - 20);
+      if (!parts.length || (!this.skPos && !this.skBtn)) { this.cardBag.setText(''); this.bagTop = null; return; }
+      // スマホ：左下（移動）をあけるため、左上のボタンの段の下に置く
+      const top = this.skBtn ? (L.portrait ? 150 : L.hud.y + L.hud.h + 48) : 0;
+      const w = this.skBtn ? Math.min(330, (L.portrait ? L.lb.x : L.w * 0.45) - 20) : Math.min(L.portrait ? L.w - 20 : 330, L.w - 20);
       this.cardBag.setText(parts.join('  ')).setWordWrapWidth(w - 16, true).setFontSize(short ? 15 : 14);
       const h = this.cardBag.height + 10;
-      const x = L.portrait ? (L.w - w) / 2 : this.skPos.x, y = this.skPos.y - h - 8;
+      const x = this.skBtn ? 12 : L.portrait ? (L.w - w) / 2 : this.skPos.x, y = this.skBtn ? top : this.skPos.y - h - 8;
       g.fillStyle(0x161c30, 0.62); g.fillRoundedRect(x, y, Math.min(w, this.cardBag.width + 16), h, 8);
       g.lineStyle(1.5, 0xf0c35a, 0.6); g.strokeRoundedRect(x, y, Math.min(w, this.cardBag.width + 16), h, 8);
       this.cardBag.setPosition(x + 8, y + 5);
-      this.bagTop = y;
+      this.bagTop = this.skBtn ? null : y;
     }
 
     // 大妖：近くにいるときは画面上にHPバー。いないときは出現までの秒数（30秒前から）
@@ -674,7 +714,7 @@
       const btns = [this.exitBtn, this.bgmBtn, this.chatBtn, this.autoBtn].filter(b => b && b.visible);
       const rowBot = Math.max(...btns.map(b => b.y + 17 * b.scaleY), L.hud.y + L.hud.h);
       btns.forEach(b => { left = Math.max(left, b.x + 46 * b.scaleX); });
-      const right = L.lb.x;
+      const right = L.lb.x - (this.skBtn ? this.skBtn.r * 2 + 20 : 0);
       const w = Math.min(420, right - left - 24);
       if (w >= 220) return { cx: (left + right) / 2, y: y0, w };
       // せまい：ボタンの段より下に、画面のまん中に置く
@@ -696,11 +736,13 @@
     // 自分のモンスターの説明（スキル・特性・強化の状態）
     showInfo() {
       const me = this.gs.me;
-      if (!me || !this.skPos) return;
-      const d = GD.SPECIES[me.sp];
+      if (!me || (!this.skPos && !this.skBtn)) return;
+      const d = GD.SPECIES[me.sp], B = this.skBtn;
       if (this.info) this.info.forEach(o => o.destroy());
       const w = Math.min(340, this.L.w - 20), h = 170;
-      const x = Phaser.Math.Clamp(this.skPos.x, 10, this.L.w - w - 10), y = this.skPos.y - h - 10;
+      // スマホ：右上のボタンのすぐ下に出す
+      const x = Phaser.Math.Clamp(B ? B.cx + B.r - w : this.skPos.x, 10, this.L.w - w - 10);
+      const y = B ? Math.min(B.cy + B.r + 10, this.L.h - h - 10) : this.skPos.y - h - 10;
       const g = this.add.graphics().setDepth(70);
       this.panelG(g, x, y, w, h, d.color);
       const st = me.st || {};
@@ -709,12 +751,17 @@
         this.add.text(x + 12, y + 34, `スキル【${d.skill.name}】${d.skill.desc}`, T(12, '#bfe8ff', { wordWrap: { width: w - 24, useAdvancedWrap: true } })).setDepth(71),
         this.add.text(x + 12, y + 50, me.ev && GD.EVO_SKILLS[me.sp] ? `進化スキル【${GD.EVO_SKILLS[me.sp].name}】${GD.EVO_SKILLS[me.sp].desc}` : `進化（Lv${GD.EVOLVE_LV}）すると新しいスキル【${(GD.EVO_SKILLS[me.sp] || {}).name}】を覚える`, T(12, '#ffd76a', { wordWrap: { width: w - 24, useAdvancedWrap: true } })).setDepth(71),
         this.add.text(x + 12, y + 82, `特性【${d.trait.name}】${d.trait.desc}（覚醒Lv${st.tl || 1}）`, T(12, '#ffd9a0', { wordWrap: { width: w - 24, useAdvancedWrap: true } })).setDepth(71),
+        this.add.text(x + w - 12, y + 10, B ? `⚔${(me.ad || 0).toLocaleString()}${me.an > 1 ? '×' + me.an : ''}` : '', T(12, '#ffe07a')).setOrigin(1, 0).setDepth(71),
         this.add.text(x + 12, y + h - 26, `体当たり ${st.bump || 0}　攻撃×${(st.dmg || 1).toFixed(2)}　弾+${st.extra || 0}　スキル×${(st.sp || 1).toFixed(2)}`, T(11, '#ffe07a')).setDepth(71),
       ];
       this.info = [g, ...lines];
       const mine = this.info;
       if (this.infoTimer) this.infoTimer.remove();
-      this.infoTimer = this.time.delayedCall(2600, () => { if (this.info === mine) { mine.forEach(o => o.destroy()); this.info = null; } });
+      this.infoTimer = this.time.delayedCall(B ? 6000 : 2600, () => { if (this.info === mine) this.closeInfo(); });
+    }
+    closeInfo() {
+      if (this.info) this.info.forEach(o => o.destroy());
+      this.info = null;
     }
 
     // ゲームっぽいパネル：暗いガラス＋金のフチ

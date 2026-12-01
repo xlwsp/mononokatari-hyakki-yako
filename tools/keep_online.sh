@@ -28,7 +28,8 @@ start_tunnel() {
   pkill -f "cloudflared tunnel" 2>/dev/null
   sleep 1
   local TL; TL=$(mktemp)
-  "$BIN" tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" > "$TL" 2>&1 &
+  # 見張りとは別のグループで動かす（見張りを再起動しても公開URLが切れないように）
+  perl -MPOSIX -e 'POSIX::setsid(); exec @ARGV' "$BIN" tunnel --no-autoupdate --url "http://127.0.0.1:$PORT" > "$TL" 2>&1 < /dev/null &
   TPID=$!
   URL=""
   for i in $(seq 1 40); do

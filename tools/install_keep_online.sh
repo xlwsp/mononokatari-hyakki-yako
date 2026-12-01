@@ -31,6 +31,7 @@ cat > "$PLIST" <<EOF
   <key>EnvironmentVariables</key><dict><key>PATH</key><string>$PYDIR:/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin</string></dict>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
+  <key>AbandonProcessGroup</key><true/>
   <key>StandardOutPath</key><string>$ROOT/tools/keep_online.out</string>
   <key>StandardErrorPath</key><string>$ROOT/tools/keep_online.out</string>
 </dict>
