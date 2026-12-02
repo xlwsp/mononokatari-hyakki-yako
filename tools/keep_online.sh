@@ -17,6 +17,11 @@ server_up() { pgrep -f "server.py $PORT" >/dev/null; }   # このゲームのサ
 start_server() {
   [ -f tools/maintenance ] && return 0   # update.sh で更新中は手を出さない
   if ! server_up; then
+    # デスクトップから戻してきたときなど：tools/server.conf があれば、データ用リポジトリから読み込み・預ける
+    if [ -f tools/server.conf ]; then
+      DR=$(grep -E '^DATA_REPO=' tools/server.conf | cut -d= -f2-)
+      [ -n "$DR" ] && export DATA_REPO="$DR" DATA_TOKEN="$(tools/bin/gh auth token 2>/dev/null)" SSL_CERT_FILE=${SSL_CERT_FILE:-/etc/ssl/cert.pem}
+    fi
     nohup python3 server.py $PORT >> tools/server.log 2>&1 &
     say "サーバーを起動しました"
     sleep 4

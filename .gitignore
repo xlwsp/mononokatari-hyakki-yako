@@ -23,3 +23,8 @@ tools/feedback.html.tmp
 tools/keep_online.log
 tools/keep_online.out
 tools/tunnel_url
+tools/server.conf
+tools/stop
+tools/tunnel.log
+tools/tunnel.log.out
+tools/server.err.log

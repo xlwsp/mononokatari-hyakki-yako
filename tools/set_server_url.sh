@@ -2,7 +2,7 @@
 # GitHub の server.json に、今のサーバーのURLを書き込む（GitHub Pages のゲームがここを見てつなぐ）
 #   使い方: bash tools/set_server_url.sh wss://xxxx.trycloudflare.com/ws   （空にすると「止まっている」）
 cd "$(dirname "$0")/.."
-GH=tools/bin/gh
+GH=tools/bin/gh; [ -x "$GH" ] || GH=gh
 [ -f tools/github.conf ] || exit 0
 REPO=$(grep -E '^REPO=' tools/github.conf | cut -d= -f2- | tr -d ' "')
 [ -n "$REPO" ] && [ -x "$GH" ] || exit 0

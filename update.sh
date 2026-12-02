@@ -7,7 +7,16 @@
 #   使い方:  bash update.sh
 cd "$(dirname "$0")"
 PORT=${PORT:-8765}   # このゲーム専用（8000番はほかのテスト用サーバーとぶつかりやすい）
-GH=tools/bin/gh
+GH=tools/bin/gh; [ -x "$GH" ] || GH=gh
+
+# このPCでサーバーが動いていないとき（サーバーはデスクトップ）：公開だけする。
+# サーバー側の見張りが新しい版に気づいて、メンテナンス → 更新 → メンテナンス終了 を自動でやる
+if ! pgrep -f "server.py $PORT" >/dev/null 2>&1; then
+  echo "📦 GitHub に公開しています…"
+  bash publish_github.sh || { echo "公開に失敗しました"; exit 1; }
+  echo "✅ 公開しました。サーバー（デスクトップ）が1分ほどで気づいて、メンテナンスしながら自動で更新します"
+  exit 0
+fi
 
 echo "🔧 メンテナンスを開始します…"
 touch tools/maintenance

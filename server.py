@@ -36,6 +36,8 @@ MAX_BUFFER = 1024 * 1024  # 送信が詰まったプレイヤーにはスナッ�
 VERSION = str(int(time.time()))  # キャッシュ対策（起動ごとに変わる）
 SAVE_FILE = os.path.join(ROOT, 'tools', 'saves.json')  # tools/ は配信しない
 MAINT_FILE = os.path.join(ROOT, 'tools', 'maintenance')  # このファイルがある間はメンテナンス中（遊べない）
+STOP_FILE = os.path.join(ROOT, 'tools', 'stop')  # このファイルを置くと、セーブを書き出してから止まる（Windows 用。シグナルが使えないため）
+STOP_HOOK = []
 
 
 # ---------------- データの預け先（Render など、再起動でファイルが消えるサーバー用） ----------------
@@ -1031,6 +1033,13 @@ class World:
                 elif not m and self.maint:
                     self.maint = False
                     log('maintenance end')
+                if STOP_HOOK and os.path.exists(STOP_FILE):
+                    try:
+                        os.remove(STOP_FILE)
+                    except OSError:
+                        pass
+                    log('stop file')
+                    STOP_HOOK[0]()
             if time.monotonic() - self.last_flush > 5:
                 self.last_flush = time.monotonic()
                 try:
@@ -1418,7 +1427,15 @@ async def main():
         if not world.maint:
             start_maint()
         asyncio.get_running_loop().call_later(0.5, finish)
-    asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, on_term)
+    try:
+        asyncio.get_running_loop().add_signal_handler(signal.SIGTERM, on_term)
+    except (NotImplementedError, AttributeError):
+        pass  # Windows：かわりに tools/stop を置くと止まる
+    STOP_HOOK.append(on_term)
+    try:
+        os.remove(STOP_FILE)  # 前の残り
+    except OSError:
+        pass
     server = await asyncio.start_server(handle, '0.0.0.0', PORT)
     asyncio.create_task(world.run())
     cloud.start_loop()
