@@ -30,8 +30,11 @@ function Find-Exe($names, $extra) {
   foreach ($p in $extra) { if ($p -and (Test-Path $p)) { return $p } }
   return $null
 }
-$Py = Find-Exe @('py') @(); $PyArgs = @('-3')
-if (-not $Py) { $Py = Find-Exe @('python') @(); $PyArgs = @() }
+$Py = Find-Exe @('py') @("$env:LOCALAPPDATA\Programs\Python\Launcher\py.exe", "$env:windir\py.exe"); $PyArgs = @('-3')
+if (-not $Py) { $Py = Find-Exe @('python') @("$env:LOCALAPPDATA\Programs\Python\Python313\python.exe", "$env:ProgramFiles\Python313\python.exe"); $PyArgs = @() }
+# server.py が Node.js を見つけられるように
+$Node = Find-Exe @('node') @("$env:ProgramFiles\nodejs\node.exe")
+if ($Node) { $env:Path = (Split-Path $Node) + ';' + $env:Path }
 $Gh = Find-Exe @('gh') @("$env:ProgramFiles\GitHub CLI\gh.exe")
 $Cf = Find-Exe @('cloudflared') @("${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe", "$env:ProgramFiles\cloudflared\cloudflared.exe", (Join-Path $Root 'tools\bin\cloudflared.exe'))
 $Git = Find-Exe @('git') @("$env:ProgramFiles\Git\cmd\git.exe")

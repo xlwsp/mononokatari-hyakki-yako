@@ -17,7 +17,7 @@ function Find-Exe($names, $extra) {
   return $null
 }
 $Gh = Find-Exe @('gh') @("$env:ProgramFiles\GitHub CLI\gh.exe")
-$Py = Find-Exe @('py', 'python') @()
+$Py = Find-Exe @('py', 'python') @("$env:LOCALAPPDATA\Programs\Python\Launcher\py.exe", "$env:windir\py.exe", "$env:LOCALAPPDATA\Programs\Python\Python313\python.exe", "$env:ProgramFiles\Python313\python.exe")
 
 function Stop-All {
   Unregister-ScheduledTask -TaskName $Task -Confirm:$false -ErrorAction SilentlyContinue
@@ -110,3 +110,4 @@ Write-Host '   ・パソコンにログインしている間、サーバーと�
 Write-Host '   ・GitHub に新しい版が来たら、メンテナンスして自動で更新します'
 Write-Host '   ・記録： tools\keep_online.log（1分ほどで「公開しました」と出ればOK）'
 Write-Host '   ・止めるとき： powershell -ExecutionPolicy Bypass -File tools\windows\install_server.ps1 -Remove'
+exit 0
