@@ -66,6 +66,17 @@ Get-Content tools\keep_online.log -Tail 5
 - 再起動したら、**ログインまですれば**自動でサーバーが始まる
 - 止めたいとき：`powershell -ExecutionPolicy Bypass -File tools\windows\install_server.ps1 -Remove`
 
+## 5.5 外出先でも安心にする（おすすめ）
+**自動ログイン**（停電や自動アップデートで再起動しても、勝手にサーバーが始まる）
+1. `Win + R` を押して `netplwiz` と入れて Enter
+2. 「ユーザーがこのコンピューターを使うには、ユーザー名とパスワードの入力が必要」の✔を外す → OK → パスワードを入れる
+   （✔の項目が出ないときは：設定 → アカウント → サインイン オプション →「Windows Hello サインインのみを許可する」をオフにしてから、もう一度）
+
+**外から家のデスクトップを操作する**（何かあっても外からなおせる）
+1. デスクトップの Chrome で https://remotedesktop.google.com/access を開き、Google アカウントでログイン
+2. 「リモート アクセスの設定」→ ダウンロード → インストール → 名前と6けた以上の暗証番号を決める
+3. 外では、Mac やスマホで同じページ（スマホは「Chrome リモート デスクトップ」アプリ）を開けば、家の画面を動かせる
+
 ## 6. デスクトップでも Claude でゲームを作る
 ```
 irm https://claude.ai/install.ps1 | iex
