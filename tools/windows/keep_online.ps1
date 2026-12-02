@@ -22,8 +22,13 @@ $mtx = New-Object System.Threading.Mutex($false, 'Local\MononokatariKeepOnline')
 if (-not $mtx.WaitOne(0)) { exit 0 }
 
 # スリープさせない（このスクリプトが動いている間だけ）
-Add-Type -Namespace MKO -Name Power -MemberDefinition '[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);'
+Add-Type -Namespace MKO -Name Power -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern uint SetThreadExecutionState(uint f);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleCtrlHandler(System.IntPtr h, bool add);
+'@
 [MKO.Power]::SetThreadExecutionState([uint32]2147483649) | Out-Null   # ES_CONTINUOUS | ES_SYSTEM_REQUIRED
+# Ctrl+C の合図が（ほかのプログラムから）飛んできても止まらない
+[MKO.Power]::SetConsoleCtrlHandler([IntPtr]::Zero, $true) | Out-Null
 
 function Find-Exe($names, $extra) {
   foreach ($n in $names) { $c = Get-Command $n -ErrorAction SilentlyContinue | Select-Object -First 1; if ($c) { return $c.Source } }
@@ -153,6 +158,8 @@ if ((Test-Path $prev) -and (Get-Process cloudflared -ErrorAction SilentlyContinu
 Say ('見張りを始めました' + $(if ($script:Url) { "（今の公開URLを引きつぎ: $($script:Url)）" } else { '' }))
 
 $fail = 0; $wait = 0; $back = 60; $tick = 0
+# 止まったときは記録に残す（原因を調べられるように）。止まっても Windows の予約が5分以内に起こし直す
+try {
 while ($true) {
   try {
     Start-Server
@@ -169,3 +176,4 @@ while ($true) {
   $tick++
   Start-Sleep 30
 }
+} finally { Say '見張りが止まりました（5分以内に自動でまた始まります）' }

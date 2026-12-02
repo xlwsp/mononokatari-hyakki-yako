@@ -91,7 +91,11 @@ $arg = "-NoProfile -WindowStyle Hidden -ExecutionPolicy Bypass -File `"$Watch`""
 $ok = $false
 try {
   $act = New-ScheduledTaskAction -Execute 'powershell.exe' -Argument $arg -WorkingDirectory $Root
-  $trg = New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"
+  # ログインしたとき ＋ 5分ごと（見張りが何かで止まっても起こし直す。動いている間は何もしない）
+  $trg = @(
+    (New-ScheduledTaskTrigger -AtLogOn -User "$env:USERDOMAIN\$env:USERNAME"),
+    (New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -RepetitionInterval (New-TimeSpan -Minutes 5))
+  )
   $set = New-ScheduledTaskSettingsSet -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries -ExecutionTimeLimit ([TimeSpan]::Zero) `
     -RestartCount 999 -RestartInterval (New-TimeSpan -Minutes 1) -MultipleInstances IgnoreNew
   Register-ScheduledTask -TaskName $Task -Action $act -Trigger $trg -Settings $set -Force -ErrorAction Stop | Out-Null
