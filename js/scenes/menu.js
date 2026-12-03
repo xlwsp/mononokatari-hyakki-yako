@@ -416,10 +416,11 @@
         const draw = hov => { g.clear(); g.fillStyle(hov ? 0x2a2040 : 0x140e24, 0.9); g.fillRoundedRect(x, y - ih / 2, iw, ih, 10); g.lineStyle(2, 0xffffff, hov ? 1 : 0.7); g.strokeRoundedRect(x, y - ih / 2, iw, ih, 10); };
         draw(false);
         const txt = this.add.text(x + 12, y, '', TR(fs, '#fff8f0')).setOrigin(0, 0.5);
-        const pen = this.add.text(x + iw - 10, y, '✏️ 変える', TR(Math.max(12, fs - 5), '#ffd68a')).setOrigin(1, 0.5);
+        const narrow = iw < 260;
+        const pen = this.add.text(x + iw - 10, y, narrow ? '✏️' : '✏️ 変える', TR(Math.max(12, fs - 5), '#ffd68a')).setOrigin(1, 0.5);
         this.showName = () => {
           const v = this.input_.node.value.trim();
-          txt.setText(v || 'タップして名前を入力').setColor(v ? '#fff8f0' : '#9a90b0');
+          txt.setText(v || (narrow ? '名前を入れる' : 'タップして名前を入力')).setColor(v ? '#fff8f0' : '#9a90b0');
           while (txt.width > iw - pen.width - 30 && txt.text.length > 1) txt.setText(txt.text.slice(0, -2) + '…');
         };
         this.showName();
@@ -449,11 +450,11 @@
         this.evoBtn = NB(cx + halfW - 74, top + 22, 140, 36, '✨ 進化後を見る', () => { Sfx.play('click'); this.showEvo = !this.showEvo; this.pick(this.sp, true); }, { size: 14, accent: 0xffc040 }).setDepth(5);
         this.evoBtn.setVisible(false);
       };
-      const infoBox = (cx, y, iw, ih, big) => {
+      const infoBox = (cx, y, iw, ih, big, phone) => {
         nightFrame(this, cx - iw / 2, y, iw, ih);
-        this.infoTitle = this.add.text(cx, y + 8, '', TB(big ? 26 : 19, '#fff4dc', '#0a0614', 4)).setOrigin(0.5, 0);
-        const ty = big ? 42 : 34;
-        this.infoLine = this.add.text(cx, y + ty + (ih - ty) / 2, '', TR(big ? 15 : 12.5, '#ece4fa', null, 0, { align: 'center', lineSpacing: big ? 5 : 2, wordWrap: { width: iw - 24, useAdvancedWrap: true } })).setOrigin(0.5);
+        this.infoTitle = this.add.text(cx, y + 6, '', TB(big && !phone ? 26 : 19, '#fff4dc', '#0a0614', 4)).setOrigin(0.5, 0);
+        const ty = big && !phone ? 42 : 32;
+        this.infoLine = this.add.text(cx, y + ty + (ih - ty) / 2, '', TR(phone ? 14 : big ? 15 : 12.5, '#ece4fa', '#0a0614', phone ? 3 : 0, { align: 'center', lineSpacing: big ? 4 : 2, wordWrap: { width: iw - 24, useAdvancedWrap: true } })).setOrigin(0.5);
         this.infoMaxH = ih - ty - 8; this.infoMaxW = iw - 16;
       };
       const startBtn = (x, y, bw, bh, fs, cont) => {
@@ -495,10 +496,11 @@
         if (panH >= 230) this.starBox = starInfo(this, rx + colW / 2, py + 132, colW - 10, { dark: true });
         // 真ん中
         const cx = w / 2, halfW = (w - colW * 2 - M * 4) / 2;
-        const infoH = Phaser.Math.Clamp(Math.round(h * 0.14), 84, 116);
-        const iw = Math.min(halfW * 2, 560);
+        const shortScr = h < 520; // スマホの横画面：説明を大きく読みやすく（妖怪の絵は少し小さくなる）
+        const infoH = shortScr ? Math.round(Math.min(124, h * 0.27)) : Phaser.Math.Clamp(Math.round(h * 0.14), 84, 116);
+        const iw = Math.min(halfW * 2 + (shortScr ? 16 : 0), 560);
         const iy = bot - infoH;
-        infoBox(cx, iy, iw, infoH, true);
+        infoBox(cx, iy, iw, infoH, true, shortScr);
         const pBot = Math.min(bg.moonY + bg.moonR * 1.05, iy - 26);
         stage(cx, Math.max(top - 20, bg.logoBottom - 10), pBot, Math.min(halfW, 300), bg.moonY, bg.moonR);
         this.msgText = this.add.text(cx, top - 6, this.notice || '', TR(17, '#fff', '#0a0614', 5, { align: 'center', wordWrap: { width: halfW * 2 } })).setOrigin(0.5, 0).setDepth(5);

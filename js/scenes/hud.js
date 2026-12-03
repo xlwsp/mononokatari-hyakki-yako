@@ -68,9 +68,11 @@
       this.skZone.on('pointerdown', () => { if (this.skBtn && this.info) { this.closeInfo(); return; } this.showInfo(); });
       this.skZone.on('pointerover', () => { if (!this.skBtn) this.showInfo(); });
 
-      this.exitBtn = button(this, 0, 0, 74, 30, '退出', () => this.exit(), { color: C.gray, dark: C.grayDark, size: 14 });
-      const bgmLabel = v => (v >= 1 ? '♪ 大' : v > 0 ? '♪ 小' : '♪ OFF');
-      this.bgmBtn = button(this, 0, 0, 74, 30, bgmLabel(Bgm.vol), () => this.bgmBtn.setLabel(bgmLabel(Bgm.toggle())), { color: C.blue, dark: C.blueDark, size: 14 });
+      // 上の段のボタン（指で押しやすい大きさ。表示の倍率は layout で決める）
+      const RB = { h: 40, fs: 16 };
+      this.exitBtn = button(this, 0, 0, 92, RB.h, '🚪 退出', () => this.exit(), { color: C.gray, dark: C.grayDark, size: RB.fs, accent: 0xff7a6a });
+      const bgmLabel = v => (v >= 1 ? '🔊 音 大' : v > 0 ? '🔉 音 小' : '🔇 音 OFF');
+      this.bgmBtn = button(this, 0, 0, 112, RB.h, bgmLabel(Bgm.vol), () => this.bgmBtn.setLabel(bgmLabel(Bgm.toggle())), { color: C.blue, dark: C.blueDark, size: RB.fs });
       // カードの自動選択（ONにするとAIがいちばん良さそうなカードを選ぶ。初心者向け）
       // 押すたびに OFF → おまかせ → 赤（攻撃）→ 橙（スキル）→ 緑（守り）→ 青（補助）→ 紫（覚醒）優先 → OFF
       try { this.autoCard = localStorage.getItem('nakama_autocard') === '1'; this.autoPri = localStorage.getItem('nakama_autopri') || ''; } catch (e) { this.autoCard = false; this.autoPri = ''; }
@@ -84,7 +86,7 @@
         this.banner(this.autoCard ? '🤖 カード自動選択：' + AUTO_MODES[nx].l : 'カード自動選択 OFF', '#bfe8ff');
         if (this.autoCard && this.cards) this.autoPick();
       };
-      this.autoBtn = button(this, 0, 0, 84, 30, autoLabel(), () => this.toggleAutoPanel(), { color: this.autoCard ? 0x3aa86a : C.gray, dark: C.grayDark, size: 13 });
+      this.autoBtn = button(this, 0, 0, 128, RB.h, autoLabel(), () => this.toggleAutoPanel(), { color: this.autoCard ? 0x3aa86a : C.gray, dark: C.grayDark, size: RB.fs - 1 });
       this.autoPanel = null;
 
       // レベルアップカード
@@ -153,7 +155,7 @@
         z.on('pointerdown', () => this.useItem(i));
         return { t, k, z };
       });
-      this.emoTxt = this.add.text(0, 0, '💬', { fontSize: '22px' }).setOrigin(0.5).setDepth(7);
+      this.emoTxt = this.add.text(0, 0, '😊', { fontSize: '22px' }).setOrigin(0.5).setDepth(7);
       this.emoZone = this.add.zone(0, 0, 50, 50).setInteractive({ useHandCursor: true }).setDepth(8);
       this.emoZone.on('pointerdown', () => this.toggleEmotes());
       this.emoPanel = null;
@@ -411,7 +413,7 @@
       send.addEventListener('pointerdown', e => { e.preventDefault(); submit(); });
       const onKey = e => { if (!this.chatOpen && e.key === 'Enter' && !this.cards && document.activeElement === document.body) { e.preventDefault(); this.openChat(); } };
       window.addEventListener('keydown', onKey);
-      this.chatBtn = button(this, 0, 0, 74, 30, '💬 チャット', () => this.openChat(), { color: C.blue, dark: C.blueDark, size: 13 });
+      this.chatBtn = button(this, 0, 0, 112, 40, '💬 チャット', () => this.openChat(), { color: C.blue, dark: C.blueDark, size: 15 });
       const esc = t => t.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
       const add = rows => rows.forEach(r => {
         const d = document.createElement('div');
@@ -449,8 +451,8 @@
         this.cpText.setPosition(L.cx, 82).setFontSize(18);
         this.subText.setPosition(L.cx, 106);
         this.protText.setPosition(L.cx, 124);
-        this.exitBtn.setPosition(40, h - 30).setScale(0.85);
-        this.bgmBtn.setPosition(40, h - 62).setScale(0.85);
+        this.exitBtn.setPosition(48, h - 28).setScale(0.8);
+        this.bgmBtn.setPosition(56, h - 64).setScale(0.8);
       } else if (phone) {
         L.mm = 112;
         L.mmX = w - 12 - L.mm; L.mmY = h - 12 - L.mm;
@@ -471,21 +473,24 @@
         this.cpText.setPosition(w / 2, compact ? 90 : 12).setFontSize(compact ? 20 : 24);
         this.subText.setPosition(w / 2, (compact ? 90 : 12) + 30);
         this.protText.setPosition(w / 2, (compact ? 90 : 12) + 48);
-        this.exitBtn.setPosition(L.hud.x + 37, L.hud.y + L.hud.h + 24).setScale(1);
-        this.bgmBtn.setPosition(L.hud.x + 37 + 82, L.hud.y + L.hud.h + 24).setScale(1);
       }
-      // スマホ横画面：HPの下に小さめに1列
-      const bs = phone ? 1.1 : 1, by = L.hud.y + L.hud.h + (phone ? 24 : 24);
-      if (phone) {
-        this.exitBtn.setPosition(L.hud.x + 37 * bs, by).setScale(bs);
-        this.bgmBtn.setPosition(L.hud.x + (37 + 82) * bs, by).setScale(bs);
+      // HPの下に1列：退出・音・チャット・自動（すき間をそろえて、左から順に）
+      // スマホは指で押しやすいように大きめ、せまいパソコンの画面は少し小さめ
+      const bs = phone ? 1.08 : compact ? 0.85 : 1, gap = 8 * bs;
+      const by = L.hud.y + L.hud.h + 8 + 20 * bs;
+      this.rowBottom = by + 20 * bs;
+      if (!portrait) {
+        let x = L.hud.x;
+        [[this.exitBtn, 92], [this.bgmBtn, 112], [this.chatBtn, 112], [this.autoBtn, 128]].forEach(([b, bw]) => {
+          if (!b) return;
+          b.setPosition(x + bw * bs / 2, by).setScale(bs);
+          x += bw * bs + gap;
+        });
       }
-      if (portrait) this.autoBtn.setPosition(44, h - 126).setScale(0.85);
-      else this.autoBtn.setPosition(L.hud.x + (37 + 164 + 87) * bs, by).setScale(bs);
+      if (portrait) this.autoBtn.setPosition(60, h - 136).setScale(0.8);
       if (this.chatBtn) {
-        if (portrait) this.chatBtn.setPosition(40, h - 94).setScale(0.85);
-        else this.chatBtn.setPosition(L.hud.x + (37 + 164) * bs, by).setScale(bs);
-        this.chatBox.style.top = (portrait ? 150 : by + 26) + 'px';
+        if (portrait) this.chatBtn.setPosition(56, h - 100).setScale(0.8);
+        this.chatBox.style.top = (portrait ? 150 : this.rowBottom + 6) + 'px';
         this.chatBox.style.maxWidth = Math.min(340, w - 150) + 'px';
       }
       this.hurt.setSize(w, h);
@@ -679,7 +684,7 @@
       g.clear();
       if (!parts.length || (!this.skPos && !this.skBtn)) { this.cardBag.setText(''); this.bagTop = null; return; }
       // スマホ：左下（移動）をあけるため、左上のボタンの段の下に置く
-      const top = this.skBtn ? (L.portrait ? 150 : L.hud.y + L.hud.h + 48) : 0;
+      const top = this.skBtn ? (L.portrait ? 150 : (this.rowBottom || L.hud.y + L.hud.h + 48) + 8) : 0;
       const w = this.skBtn ? Math.min(330, (L.portrait ? L.lb.x : L.w * 0.45) - 20) : Math.min(L.portrait ? L.w - 20 : 330, L.w - 20);
       this.cardBag.setText(parts.join('  ')).setWordWrapWidth(w - 16, true).setFontSize(short ? 15 : 14);
       const h = this.cardBag.height + 10;
@@ -712,8 +717,8 @@
       // 左：HPの枠と、その下のボタンの段（退出・♪・チャット・自動）の右はし
       let left = L.hud.x + L.hud.w;
       const btns = [this.exitBtn, this.bgmBtn, this.chatBtn, this.autoBtn].filter(b => b && b.visible);
-      const rowBot = Math.max(...btns.map(b => b.y + 17 * b.scaleY), L.hud.y + L.hud.h);
-      btns.forEach(b => { left = Math.max(left, b.x + 46 * b.scaleX); });
+      const rowBot = Math.max(...btns.map(b => b.getBounds().bottom), L.hud.y + L.hud.h);
+      btns.forEach(b => { left = Math.max(left, b.getBounds().right); });
       const right = L.lb.x - (this.skBtn ? this.skBtn.r * 2 + 20 : 0);
       const w = Math.min(420, right - left - 24);
       if (w >= 220) return { cx: (left + right) / 2, y: y0, w };
