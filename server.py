@@ -366,6 +366,11 @@ CHARA_TIERS = [
     (15, ['nejimaru', 'hakua', 'komori']),                        # ★★★
     (5, ['toosibi', 'sinonome']),                                 # ★★★★
 ]
+# スペシャル召喚（モノノカタリ ゲームコレクションのショップで手に入るチケットで回す）
+#   1% で神キャラ。はずれても ★★★ か ★★★★ の妖怪が必ず出る。1日に回せる回数には上限
+GOD_CHARS = ['kami']
+SPECIAL_GOD_RATE = 1.0            # 神キャラが出る確率（%）
+SPECIAL_DAY_MAX = 10              # 1日に回せる回数（チケットは各自のブラウザにあるので、回しすぎを防ぐ）
 STAR_NEED = [1, 2, 4, 8]          # ★1→2 に1体、→3 に2体、→4 に4体、→5 に8体
 STAR_MAX_DUPS = sum(STAR_NEED)    # 15体重ねると★5（MAX）
 MAX_REFUND = 30                   # ★MAXの妖怪がまた出たらポイントを返す
@@ -599,7 +604,8 @@ class Profiles:
         out = {'pts': p['pts'], 'inv': p['inv'], 'eq': p['eq'], 'cost': GACHA_COST, 'chars': p['chars'],
                'aw': p.get('aw', {}), 'cos': p.get('cos', []), 'cse': p.get('cse', {}), 'tl': p.get('tl', 0),
                'ach': p.get('ach', []), 'st': self.stats(tok) if tok else {},
-               'cons': p.get('cons', {}), 'bag': p.get('bag', [])}
+               'cons': p.get('cons', {}), 'bag': p.get('bag', []),
+               'spx': SPECIAL_DAY_MAX}   # スペシャル召喚に対応しているサーバー（画面はこれを見てボタンを出す）
         if tok:
             dy = self.daily(tok)
             out['dy'] = {'st': dy['st'], 'm': dy['m'], 'lbn': LOGIN_BASE + LOGIN_STEP * (min(dy['st'], 7) - 1)}
@@ -642,6 +648,41 @@ class Profiles:
             got.append(g)
         self.dirty = True
         return got
+
+    def gacha_special(self, tok):
+        p = self.get(tok)
+        if not tok:
+            return None
+        today = time.strftime('%Y-%m-%d')
+        sd = p.get('spd') or {}
+        if sd.get('d') != today:
+            sd = {'d': today, 'n': 0}
+        if sd['n'] >= SPECIAL_DAY_MAX:
+            return 'limit'
+        sd['n'] += 1
+        p['spd'] = sd
+        if random.uniform(0, 100) < SPECIAL_GOD_RATE:
+            sp, tier = random.choice(GOD_CHARS), 4
+        else:
+            tier = random.choices([2, 3], weights=[70, 30])[0]
+            sp = random.choice(CHARA_TIERS[tier][1])
+        ch = p['chars']
+        g = {'c': sp, 'r': tier, 'sp': 1}
+        if sp not in ch:
+            ch[sp] = 0
+            g['new'] = 1
+        elif ch[sp] >= STAR_MAX_DUPS:
+            p['pts'] += MAX_REFUND
+            g['rf'] = MAX_REFUND
+        else:
+            before = star_of(ch[sp])
+            ch[sp] += 1
+            if star_of(ch[sp]) > before:
+                g['up'] = 1
+        g['st'] = star_of(ch[sp])
+        g['d'] = ch[sp]
+        self.dirty = True
+        return [g]
 
     # ---------- 賞金首のドロップ（レアが出やすい装備） ----------
     def drop_item(self, tok):
@@ -1242,7 +1283,10 @@ def handle_msg(c: Client, text: str):
             profiles.migrate(tok, m.get('texp'))
         if t == 'gacha':
             n = 10 if m.get('n') == 10 else 1
-            got = profiles.gacha_chara(tok, n) if m.get('k') == 'chara' else profiles.gacha(tok, n)
+            if m.get('k') == 'special':
+                got = profiles.gacha_special(tok)
+            else:
+                got = profiles.gacha_chara(tok, n) if m.get('k') == 'chara' else profiles.gacha(tok, n)
         elif t == 'equip':
             profiles.equip(tok, m.get('sp'), m.get('key'))
         elif t == 'awake':

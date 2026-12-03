@@ -83,7 +83,7 @@
 
   // ★の表示（★★★☆☆）
   const starStr = st => '★'.repeat(st) + '☆'.repeat(5 - st);
-  const RARE_NAME = ['★', '★★', '★★★', '★★★★'];
+  const RARE_NAME = ['★', '★★', '★★★', '★★★★', '神'];
   function starLine(st) {
     const b = GD.starBonus(st), pct = v => Math.round(v * 100);
     if (st <= 1) return '★を上げると 攻撃・スキル・守りが強くなる（最大★5）';
@@ -100,7 +100,7 @@
         if (!head.active || !sub.active) return; // 画面が閉じたあと
         gauge.forEach(o => o.destroy()); gauge = [];
         if (!Unlock.ok(k)) {
-          head.setText(`🔒 ガチャで手に入る（レア度 ${RARE_NAME[GD.CHARA_RARITY[k] || 0]}）`).setColor(opt.dark ? '#d8b8c8' : '#8a5a5a');
+          head.setText(GD.SPECIES[k].god ? '🔒 スペシャル召喚で1%の神キャラ（Lv30で出撃）' : `🔒 ガチャで手に入る（レア度 ${RARE_NAME[GD.CHARA_RARITY[k] || 0]}）`).setColor(opt.dark ? '#d8b8c8' : '#8a5a5a');
           sub.setText('ガチャで同じ妖怪が出ると★が上がる（最大★5）').setY(y + 30);
           return;
         }

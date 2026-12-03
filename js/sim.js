@@ -128,8 +128,20 @@
       skill: { id: 'bless', name: '鈴の祝福', cd: 10, desc: '大きく回復', area: true },
       trait: { id: 'revive', name: 'よみがえりの鈴', desc: 'やられても一度だけ復活することがある' },
     },
+    // ---- 神キャラ（スペシャル召喚で1%。Lv30・進化した姿で出撃。特性を2つ持つ） ----
+    kami: {
+      name: 'ミコト', evoName: 'ミコト', color: 0xffd860, hp: 150, spd: 225, role: '神', god: true, startLv: 30,
+      atk: { pattern: 'spread', n: 5, spread: 0.22, dmg: 11, cd: 0.62, speed: 640, life: 0.95, r: 9, pierce: 1 },
+      skill: { id: 'roar', name: '神威', cd: 7, desc: 'まわりの敵を気絶させる', area: true },
+      trait: { id: 'luck', name: '天運＋神護', desc: 'よく会心の一撃（2倍）を出し、受ける体当たりダメージも軽減' },
+      traits: ['luck', 'guard'],
+    },
   };
   const SPECIES_KEYS = Object.keys(SPECIES);
+  // Botや「おまかせ」で選ばれる妖怪（神キャラは選ばれない）
+  const BOT_KEYS = SPECIES_KEYS.filter(k => !SPECIES[k].god);
+  // 特性を持っているか（神キャラは2つ持つ）
+  const hasTr = (p, id) => { const d = SPECIES[p.sp]; return d.traits ? d.traits.indexOf(id) >= 0 : d.trait.id === id; };
 
   // 進化すると覚える2つ目のスキル（自動で発動）
   const EVO_SKILLS = {
@@ -146,6 +158,7 @@
     nejimaru: { id: 'e_turret', name: 'からくり砲台', cd: 8, desc: '全方位にパーツを2重に撃つ' },
     hakua: { id: 'e_howl', name: '白狼の遠吠え', cd: 11, desc: '広い範囲の敵を気絶させる' },
     sinonome: { id: 'e_kagura', name: '神楽の舞', cd: 14, desc: '大きく回復し、2秒間ダメージを受けない' },
+    kami: { id: 'e_kagura', name: '天の舞', cd: 14, desc: '大きく回復し、2秒間ダメージを受けない' },
   };
   // スキルのダメージの基準（画面の「スキル威力」の表示用。回復などは割合で表示）
   const SKILL_BASE = { tongue: 32, frenzy: 14, moon: 16, flock: 15, venom: 24, nova: 28, drone: 11, roar: 24, bless: 14 };
@@ -469,7 +482,7 @@
     }
 
     resetPlayer(p, sp) {
-      const def = SPECIES[sp] ? SPECIES[sp] : SPECIES[SPECIES_KEYS[randInt(0, SPECIES_KEYS.length - 1)]];
+      const def = SPECIES[sp] ? SPECIES[sp] : SPECIES[BOT_KEYS[randInt(0, BOT_KEYS.length - 1)]];
       p.sp = SPECIES[sp] ? sp : SPECIES_KEYS.find(k => SPECIES[k] === def);
       const pos = this.spawnPos();
       Object.assign(p, {
@@ -486,10 +499,19 @@
         ai: { t: 0, dx: 0, dy: 0, wx: 0, wy: 0 }, cards: {}, cardsV: (p.cardsV || 0) + 1,
       });
       p.tp = (p.tp || 0) + 1;
+      if (def.startLv && !p.bot) this.startAt(p, def.startLv);
       if (p.bot) {
         // Botは人より少し弱め（攻撃・体当たり・足の速さ・成長が控えめ）
         p.dmgMul = 0.7; p.bumpMul = 0.7; p.spd *= 0.9;
       }
+    }
+
+    // はじめから高いレベルで出撃（神キャラ）。Lv30以上なら進化した姿
+    startAt(p, lv) {
+      p.lv = lv; p.xpn = xpNeed(lv);
+      p.evo = lv >= EVOLVE_LV ? 1 : 0;
+      p.mhp = this.baseHp(p); p.hp = p.mhp;
+      if (p.evo) { p.spd *= 1.15; p.magnet *= 1.3; p.regen += 3; }
     }
 
     addPlayer(id, name, bot, sp) {
@@ -814,7 +836,7 @@
     kill(p, killer) {
       if (!p.alive) return;
       // よみがえりの鈴：一度だけ復活
-      if (SPECIES[p.sp].trait.id === 'revive' && !p.revived && chance(0.3 + 0.1 * p.traitLv + (p.evo ? 0.15 : 0))) {
+      if (hasTr(p, 'revive') && !p.revived && chance(0.3 + 0.1 * p.traitLv + (p.evo ? 0.15 : 0))) {
         p.revived = true;
         p.hp = p.mhp * 0.5; p.iframe = 2; p.st.rv++;
         this.ev({ e: 'rv', p: p.id, x: r1(p.x), y: r1(p.y) });
@@ -830,11 +852,10 @@
         this.ev({ e: 'rt', p: p.id, r: p.route, m: p.marks, w: [WORLD.w, WORLD.h] });
         this.ev({ e: 'run', p: p.id, d: { sp: p.sp, lv: p.lv, ev: p.evo, sc: p.score, k: p.kills, pk: p.pkills, b: p.bossKills, t: Math.round(p.lifeT || 0), by: p.killedBy || '' } });
       }
-      const tr = SPECIES[p.sp].trait.id, w = this.traitPow(p);
+      const w = this.traitPow(p);
       if (killer && killer.alive) {
         // 倒した側は相手の経験値を吸収
-        const kt = SPECIES[killer.sp].trait.id;
-        const absorb = 0.85 + (kt === 'steal' ? 0.25 * this.traitPow(killer) : 0);
+        const absorb = 0.85 + (hasTr(killer, 'steal') ? 0.25 * this.traitPow(killer) : 0);
         killer.pkills++;
         killer.pkScore += 200 + p.lv * 25;
         if (this.bounty === p) {
@@ -848,14 +869,14 @@
         this.scatterXp(p, 40 + p.lv * 20 + p.txp * 0.85);
         if (absorb > 0.85) this.addXp(killer, p.txp * (absorb - 0.85)); // 吸収の特性は倒した人に直接
         // 道連れ：倒した相手に大ダメージ
-        if (tr === 'curse') {
+        if (hasTr(p, 'curse')) {
           killer.hp -= killer.mhp * Math.min(0.8, 0.35 * w);
           this.ev({ e: 'tr', p: p.id, k: 'curse', x: r1(killer.x), y: r1(killer.y) });
           if (killer.hp <= 0) this.kill(killer, null);
         }
       }
       // 自爆装置：まわりに大爆発
-      if (tr === 'bomb') {
+      if (hasTr(p, 'bomb')) {
         const R = 230;
         for (const q of this.players) {
           if (q === p || !q.alive || isProtected(q) || Math.hypot(q.x - p.x, q.y - p.y) > R) continue;
@@ -914,26 +935,26 @@
 
     // atk が def に体当たりしたときのダメージ（特性込み）
     hitOnce(atk, def) {
-      const ta = SPECIES[atk.sp].trait.id, td = SPECIES[def.sp].trait.id;
+      const ta = id => hasTr(atk, id), td = id => hasTr(def, id);
       const wa = this.traitPow(atk), wd = this.traitPow(def);
       // 固定ダメージ＋相手の最大HPの割合ダメージ（大きくなっても戦いが長引かないように。上限なし）
       const pct = 0.03; // 体当たりは控えめ（相手の最大HPの3%＋少し）。ほかの攻撃と同じくらいの強さに
       const rel = clamp(this.lvMul(atk) / this.lvMul(def), 0.5, 1.5);
       let dmg = this.bumpPower(atk) * 0.15 + def.mhp * pct * rel * Math.sqrt(atk.bumpMul), note = '';
-      if (ta === 'underdog' && def.lv > atk.lv) dmg *= 1 + Math.min(0.6 * wa, (def.lv - atk.lv) * 0.08 * wa);
-      if (ta === 'first' && this.time - atk.lastBump > 3) { dmg *= 1 + Math.min(1, 0.5 * wa); note = '先制！'; }
-      if (ta === 'luck' && chance(Math.min(0.6, 0.32 * wa))) { dmg *= 2; note = '会心！'; }
+      if (ta('underdog') && def.lv > atk.lv) dmg *= 1 + Math.min(0.6 * wa, (def.lv - atk.lv) * 0.08 * wa);
+      if (ta('first') && this.time - atk.lastBump > 3) { dmg *= 1 + Math.min(1, 0.5 * wa); note = '先制！'; }
+      if (ta('luck') && chance(Math.min(0.6, 0.32 * wa))) { dmg *= 2; note = '会心！'; }
       atk.lastBump = this.time;
-      if (td === 'hop' && chance(Math.min(0.5, 0.2 * wd))) { def.st.dg++; return { dmg: 0, note: 'よけた！' }; }
-      if (td === 'guard') dmg *= 1 - Math.min(0.45, 0.2 * wd);
+      if (td('hop') && chance(Math.min(0.5, 0.2 * wd))) { def.st.dg++; return { dmg: 0, note: 'よけた！' }; }
+      if (td('guard')) dmg *= 1 - Math.min(0.45, 0.2 * wd);
       this.hurtPlayer(def, dmg);
       def.iframe = Math.max(def.iframe, 0.2);
       if (def.itRef) atk.hp -= dmg * def.itRef * 0.5; // 八咫鏡：体当たりのダメージを少しはね返す
-      if (ta === 'gulp') atk.hp = Math.min(atk.mhp, atk.hp + dmg * 0.3 * wa);
-      if (ta === 'poison') { def.poisonT = 4; def.poisonDps = dmg * 0.3 * wa; def.poisonBy = atk; }
-      if (ta === 'awe') def.pslowT = 1.2 * wa;
+      if (ta('gulp')) atk.hp = Math.min(atk.mhp, atk.hp + dmg * 0.3 * wa);
+      if (ta('poison')) { def.poisonT = 4; def.poisonDps = dmg * 0.3 * wa; def.poisonBy = atk; }
+      if (ta('awe')) def.pslowT = 1.2 * wa;
       // 身代わりの鈴：HPが減ったら猛ダッシュ
-      if (td === 'alarm' && def.hp > 0 && def.hp < def.mhp * 0.3 && def.alarmCd <= 0) {
+      if (td('alarm') && def.hp > 0 && def.hp < def.mhp * 0.3 && def.alarmCd <= 0) {
         def.alarmCd = 12; def.hasteT = 2.5 + wd; def.protT = Math.max(def.protT, 1.5);
         this.ev({ e: 'tr', p: def.id, k: 'alarm', x: r1(def.x), y: r1(def.y) });
       }
@@ -1645,7 +1666,7 @@
     // 攻撃（通常攻撃・装備）がプレイヤーに当たった。pct = 相手の最大HPに対する割合
     pvpHit(p, q, pct, slow) {
       if (!this.foeOk(p, q)) return;
-      if (SPECIES[q.sp].trait.id === 'hop' && chance(Math.min(0.5, 0.2 * this.traitPow(q)))) { q.st.dg++; this.ev({ e: 'ih', a: p.id, b: q.id, d: 0, x: r1(q.x), y: r1(q.y) }); return; }
+      if (hasTr(q, 'hop') && chance(Math.min(0.5, 0.2 * this.traitPow(q)))) { q.st.dg++; this.ev({ e: 'ih', a: p.id, b: q.id, d: 0, x: r1(q.x), y: r1(q.y) }); return; }
       const rel = clamp(this.lvMul(p) / this.lvMul(q), 0.5, 1.5);
       const dmg = q.mhp * pct * rel * this.atkB(p);
       const before = q.hp;
@@ -2400,7 +2421,7 @@
   const ITEM_PLUS_MAX = 5, ITEM_PLUS_STEP = 0.12;
   // 妖怪と装備の組み合わせ（ゲームの中では秘密。装備したときに「組み合わせ効果アップ！」で分かる）
   const COMBOS = { gekomaru: 'magatama', suzune: 'uchiwa', maimai: 'mirror', rangyo: 'kozuchi', kodama: 'sword', kohaku: 'shuriken',
-    kuroro: 'bow', uroko: 'bluefire', komori: 'mirror', toosibi: 'redfire', nejimaru: 'taiko', hakua: 'taiko', sinonome: 'magatama' };
+    kuroro: 'bow', uroko: 'bluefire', komori: 'mirror', toosibi: 'redfire', nejimaru: 'taiko', hakua: 'taiko', sinonome: 'magatama', kami: 'magatama' };
   const COMBO_POW = 1.3, COMBO_CD = 0.85;
   const isCombo = (sp, t) => !!ITEMS[t] && COMBOS[sp] === ITEMS[t].key;
   // そのレアリティでの数（回る数・弾の数・雷が飛び移る回数）
@@ -2449,7 +2470,7 @@
   // はじめから持っている妖怪。ほかはガチャで手に入る
   const STARTERS = ['gekomaru', 'maimai', 'suzune'];
   // レア度（0:★ 1:★★ 2:★★★ 3:★★★★）と出る確率
-  const CHARA_RARITY = { gekomaru: 0, maimai: 0, suzune: 0, kodama: 0, kohaku: 0, rangyo: 1, uroko: 1, kuroro: 1, nejimaru: 2, hakua: 2, komori: 2, toosibi: 3, sinonome: 3 };
+  const CHARA_RARITY = { gekomaru: 0, maimai: 0, suzune: 0, kodama: 0, kohaku: 0, rangyo: 1, uroko: 1, kuroro: 1, nejimaru: 2, hakua: 2, komori: 2, toosibi: 3, sinonome: 3, kami: 4 };
   const CHARA_RATES = [50, 30, 15, 5];
   // 同じ妖怪が出たら★が上がる：★1→2に1体、→3に2体、→4に4体、→5に8体（倍々）
   const STAR_NEED = [1, 2, 4, 8];
@@ -2465,12 +2486,13 @@
     ['gekomaru', 0], ['maimai', 0], ['suzune', 0],
     ['kodama', 500], ['kohaku', 1200], ['rangyo', 2000], ['uroko', 3000], ['kuroro', 4500],
     ['nejimaru', 6500], ['hakua', 9000], ['komori', 12000], ['toosibi', 16000], ['sinonome', 22000],
+    ['kami', Infinity],
   ];
   const UNLOCK_AT = {}; UNLOCKS.forEach(([k, v]) => { UNLOCK_AT[k] = v; });
 
   global.GD = {
     EVO_SKILLS, SKILL_BASE, SKILL_PCT, CONSUMABLES, CONS_SLOTS, EMOTES, PINS, SPECIES_ACH,
-    UNLOCKS, UNLOCK_AT, ITEMS, RARITIES, ORBIT_SPEED, RIFT_LV, NUSHI_NAME, DASH_TIME, DASH_RECHARGE, DASH_MUL, itemCount, itemShow, itemInfo, isCombo, AWAKE_MAX, awakeCost, awakeBonus, AWAKE_COLORS, COSMETICS, COS_SLOTS, COS_SLOT_NAME, ACHIEVEMENTS, ACH_STAT_NAME, ITEM_PLUS_MAX, ITEM_PLUS_STEP, STARTERS, CHARA_RARITY, CHARA_RATES, STAR_NEED, starOf, starBonus,
+    UNLOCKS, UNLOCK_AT, ITEMS, RARITIES, ORBIT_SPEED, RIFT_LV, NUSHI_NAME, DASH_TIME, DASH_RECHARGE, DASH_MUL, itemCount, itemShow, itemInfo, isCombo, AWAKE_MAX, awakeCost, awakeBonus, AWAKE_COLORS, COSMETICS, COS_SLOTS, COS_SLOT_NAME, ACHIEVEMENTS, ACH_STAT_NAME, ITEM_PLUS_MAX, ITEM_PLUS_STEP, STARTERS, BOT_KEYS, CHARA_RARITY, CHARA_RATES, STAR_NEED, starOf, starBonus,
     WORLD, TICK, EDGE, VIEW_R, RADAR_R, MAX_PLAYERS, EVOLVE_LV, PROTECT_TIME, NEWBIE_LV, generateMap, resolve, auraTier,
     SPECIES, SPECIES_KEYS, ENEMY_TYPES, ENEMIES, UPGRADES, COLORS, upgradeText,
     xpNeed, clamp,

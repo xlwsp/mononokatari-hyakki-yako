@@ -8,8 +8,14 @@
   const lsGet = (k, d) => { try { return localStorage.getItem('nakama_' + k) || d; } catch (e) { return d; } };
   const lsSet = (k, v) => { try { localStorage.setItem('nakama_' + k, v); } catch (e) { /* noop */ } };
   // 妖怪のレア度 → 色（★=緑 ★★=青 ★★★=紫 ★★★★=金）
-  const TIER_COL = [0x5ac85a, 0x4a9aff, 0xb060ff, 0xffc030];
-  const TIER_NAME = ['★', '★★', '★★★', '★★★★'];
+  const TIER_COL = [0x5ac85a, 0x4a9aff, 0xb060ff, 0xffc030, 0xfff2a8];
+  const TIER_NAME = ['★', '★★', '★★★', '★★★★', '神'];
+  // スペシャル召喚チケット：モノノカタリ ゲームコレクション（mononokatari.com）のショップで買うと、このブラウザに入る
+  const Tix = {
+    read() { try { return JSON.parse(localStorage.getItem('mk_tickets')) || {}; } catch (e) { return {}; } },
+    count() { return Math.max(0, this.read().hyakki | 0); },
+    use() { try { const o = this.read(); o.hyakki = Math.max(0, (o.hyakki | 0) - 1); localStorage.setItem('mk_tickets', JSON.stringify(o)); } catch (e) { /* noop */ } },
+  };
   const stars = st => '★'.repeat(st) + '☆'.repeat(5 - st);
 
   // ★の進み具合（d＝重ねた数）→ {st, cur, need}（MAXなら need=0）
@@ -112,7 +118,7 @@
 
     // 文字・舞台・ボタン
     const ptsText = add(scene.add.text(w / 2, y + 100, '読み込み中…', TR(small ? 20 : 24, '#7ae8ff', '#0a0614', 5)).setOrigin(0.5).setDepth(62));
-    add(scene.add.text(w / 2, y + 126, '5レベルごと・進化でポイントがもらえる', TR(13, SOFT)).setOrigin(0.5).setDepth(62));
+    const subT = add(scene.add.text(w / 2, y + 126, '5レベルごと・進化でポイントがもらえる', TR(13, SOFT)).setOrigin(0.5).setDepth(62));
     const rateText = add(scene.add.text(w / 2, y + 144, '', TR(small ? 11.5 : 13.5, INK, null, 0, { align: 'center', lineSpacing: 3, wordWrap: { width: pw - 36, useAdvancedWrap: true } })).setOrigin(0.5, 0).setDepth(62));
     const stageY = y + 196, stageH = Math.max(160, ph - 196 - 150);
     const stageG = add(scene.add.graphics().setDepth(61));
@@ -122,11 +128,14 @@
     const bw = Math.min(250, (pw - 50) / 2), by = stageY + stageH + 40;
     const b1 = add(button(scene, w / 2 - bw / 2 - 8, by, bw, 60, '1回  100P', () => pull(1), { color: 0xef7a6a, dark: 0xb24a3e, size: small ? 20 : 24, brush: true }).setDepth(63));
     const b10 = add(button(scene, w / 2 + bw / 2 + 8, by, bw, 60, '10連  1000P', () => pull(10), { color: 0xb060ff, dark: 0x7a3ab0, size: small ? 20 : 24, brush: true }).setDepth(63));
-    b1.setDisabled(true); b10.setDisabled(true);
+    const bS = add(button(scene, w / 2, by, Math.min(360, pw - 60), 60, '✨ チケットで召喚', () => pull(1), { color: 0xe8b830, dark: 0x9a7010, size: small ? 20 : 24, brush: true }).setDepth(63));
+    b1.setDisabled(true); b10.setDisabled(true); bS.setVisible(false);
     const setPts = p => {
       prof = p;
-      ptsText.setText(`ガチャポイント  ${p.pts.toLocaleString()}P`);
+      if (kind === 'special') ptsText.setText(`スペシャル召喚チケット  ${Tix.count()}枚`);
+      else ptsText.setText(`ガチャポイント  ${p.pts.toLocaleString()}P`);
       b1.setDisabled(busy || p.pts < p.cost); b10.setDisabled(busy || p.pts < p.cost * 10);
+      bS.setDisabled(busy || Tix.count() < 1 || !p.spx); // spx がない＝サーバーがまだ古い
     };
 
     // タブ
@@ -134,19 +143,29 @@
     let tabs = [];
     const drawTabs = () => {
       tabs.forEach(t => t.destroy());
-      tabs = [['chara', '👹 妖怪ガチャ', 0xd0503e, 0x7a2418], ['item', '🗡 装備ガチャ', 0x3a8ae8, 0x1f4f8a]].map(([k, label, col, dark], i) => {
+      const list = [['chara', '👹 妖怪', 0xd0503e, 0x7a2418], ['item', '🗡 装備', 0x3a8ae8, 0x1f4f8a], ['special', '✨ スペシャル', 0xe8b830, 0x9a7010]];
+      const tw3 = Math.min(200, (pw - 44) / 3);
+      tabs = list.map(([k, label, col, dark], i) => {
         const on = k === kind;
-        const b = button(scene, w / 2 + (i ? 1 : -1) * (tabW / 2 + 6), tabY, tabW, 46, label, () => {
+        const b = button(scene, w / 2 + (i - 1) * (tw3 + 8), tabY, tw3, 46, label, () => {
           if (kind === k || busy) return;
           kind = k; lsSet('gk', k); Sfx.play('click'); drawTabs(); refresh();
-        }, { color: on ? col : 0xb8ab98, dark: on ? dark : 0x6a6050, size: small ? 17 : 21, brush: true }).setDepth(63);
+        }, { color: on ? col : 0xb8ab98, dark: on ? dark : 0x6a6050, size: small ? 15 : 20, brush: true }).setDepth(63);
         if (!on) b.setAlpha(0.8);
         return b;
       });
     };
     const refresh = () => {
       clear();
-      if (kind === 'chara') {
+      const sp = kind === 'special';
+      b1.setVisible(!sp); b10.setVisible(!sp); bS.setVisible(sp);
+      subT.setText(sp ? 'チケットはゲームコレクションのショップで手に入る（1日10回まで）' : '5レベルごと・進化でポイントがもらえる');
+      if (prof) setPts(prof);
+      if (sp) {
+        const god = GD.SPECIES.kami;
+        rateText.setText(`神キャラ「${god.name}」 1%（Lv30・進化した姿で出撃・特性2つ）\nはずれても ★★★ か ★★★★ の妖怪が必ず出る`);
+        hint.setVisible(true).setText(Tix.count() ? '神は降臨するか…？' : 'チケットがありません\nゲームコレクションのショップで手に入る');
+      } else if (kind === 'chara') {
         rateText.setText(`${GD.CHARA_RATES.map((r, i) => `${TIER_NAME[i]} ${r}%`).join('　')}　／　10連は★★以上が1体確定\n同じ妖怪が出ると★アップ（★2に1体・★3に2体・★4に4体・★5に8体）`);
         hint.setVisible(true).setText('どの妖怪が出るかな？');
       } else {
@@ -160,12 +179,16 @@
       clear(); hint.setVisible(false);
       Sfx.play('card');
       const k = kind;
+      if (k === 'special' && !(prof && prof.spx)) { busy = false; hint.setVisible(true).setText('サーバーの更新待ちです\nしばらくしてから試してね'); return; }
+      if (k === 'special' && Tix.count() < 1) { busy = false; hint.setVisible(true).setText('チケットがありません'); if (prof) setPts(prof); return; }
       Net.gacha(n, k).then(p => {
         busy = false;
         if (ui.closed) return;
+        if (k === 'special' && p.got === 'limit') { setPts(p); hint.setVisible(true).setText('今日はもう回せません\n（1日10回まで）'); return; }
+        if (k === 'special' && p.got && p.got.length) Tix.use(); // 召喚できたときだけチケットを使う
         setPts(p);
-        if (!p.got || !p.got.length) { hint.setVisible(true).setText('ポイントが足りません'); return; }
-        if (k === 'chara') revealChara(p.got); else revealItem(p.got);
+        if (!p.got || !p.got.length) { hint.setVisible(true).setText(k === 'special' ? 'チケットがありません' : 'ポイントが足りません'); return; }
+        if (k === 'chara' || k === 'special') revealChara(p.got); else revealItem(p.got);
       }).catch(() => { busy = false; if (!ui.closed) { hint.setVisible(true).setText('サーバーにつながりません'); if (prof) setPts(prof); } });
     };
     // 光の玉 → はじけて登場（共通）
@@ -188,8 +211,14 @@
       const best = Math.max(...got.map(g => g.r));
       burst(best, i => TIER_COL[i], () => {
         const cx = w / 2;
-        if (best >= 2) { scene.cameras.main.flash(300, 255, 240, 200); FX.confetti(scene, cx, stageY + 40, best === 3 ? 160 : 80, TIER_COL[best]); }
+        if (best >= 2) { scene.cameras.main.flash(best >= 4 ? 900 : 300, 255, 240, 200); FX.confetti(scene, cx, stageY + 40, best >= 4 ? 300 : best === 3 ? 160 : 80, TIER_COL[best]); }
         Sfx.play(best >= 3 ? 'legend' : best >= 2 ? 'lvlBig' : best >= 1 ? 'capL' : 'cap');
+        if (best >= 4) { // 神キャラ降臨の演出
+          scene.cameras.main.shake(600, 0.012);
+          const gt = S(scene.add.text(cx, stageY + 26, '神 降 臨', TB(small ? 34 : 44, '#fff6c0', '#7a4a00', 8)).setOrigin(0.5, 0).setDepth(66));
+          scene.tweens.add({ targets: gt, scale: 1.15, duration: 380, yoyo: true, repeat: -1 });
+          [0xff6a6a, 0xffd23a, 0x6aff9a, 0x6ad2ff, 0xc06aff].forEach((c, i) => scene.time.delayedCall(250 * i, () => { if (!ui.closed) FX.confetti(scene, cx, stageY + 40, 80, c); }));
+        }
         if (got.length === 1) {
           const g = got[0], sp = GD.SPECIES[g.c];
           const imgH = stageH * 0.5, imgY = stageY + 14 + imgH;
