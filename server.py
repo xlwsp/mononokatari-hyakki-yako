@@ -369,6 +369,8 @@ CHARA_TIERS = [
 # スペシャル召喚（モノノカタリ ゲームコレクションのショップで手に入るチケットで回す）
 #   1% で神キャラ。はずれても ★★★ か ★★★★ の妖怪が必ず出る。1日に回せる回数には上限
 GOD_CHARS = ['kami']
+# 開発者モード：ゲームコレクションの合言葉（の SHA-256）を送ってきた端末は、妖怪が全部使える
+DEV_KEY_HASH = 'd1868082d1142686446cd42b9d717e6242f2421f021fe4d43320c373e38a19c5'
 SPECIAL_GOD_RATE = 1.0            # 神キャラが出る確率（%）
 SPECIAL_DAY_MAX = 10              # 1日に回せる回数（チケットは各自のブラウザにあるので、回しすぎを防ぐ）
 STAR_NEED = [1, 2, 4, 8]          # ★1→2 に1体、→3 に2体、→4 に4体、→5 に8体
@@ -648,6 +650,16 @@ class Profiles:
             got.append(g)
         self.dirty = True
         return got
+
+    def dev_unlock(self, tok):
+        p = self.get(tok)
+        ch = p['chars']
+        for _, sps in CHARA_TIERS:
+            for sp in sps:
+                ch.setdefault(sp, 0)
+        for sp in GOD_CHARS:
+            ch.setdefault(sp, 0)
+        self.dirty = True
 
     def gacha_special(self, tok):
         p = self.get(tok)
@@ -1281,6 +1293,9 @@ def handle_msg(c: Client, text: str):
         got = None
         if tok and 'texp' in m:
             profiles.migrate(tok, m.get('texp'))
+        dk = m.get('dk')
+        if tok and isinstance(dk, str) and len(dk) < 100 and hashlib.sha256(dk.encode('utf-8')).hexdigest() == DEV_KEY_HASH:
+            profiles.dev_unlock(tok)
         if t == 'gacha':
             n = 10 if m.get('n') == 10 else 1
             if m.get('k') == 'special':

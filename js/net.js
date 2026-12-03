@@ -150,13 +150,15 @@
     return retry(url => openSession(url, name, sp, cont));
   }
 
+  // 開発者モードの合言葉（モノノカタリ ゲームコレクションで合言葉リンクを開いたブラウザにだけある）
+  const devKey = () => { try { return localStorage.getItem('mk_devkey') || undefined; } catch (e) { return undefined; } };
   // サーバーに1回だけ質問して答えをもらう
   function ask(q, a, extra) {
     return retry(url => new Promise((resolve, reject) => {
       let relay;
       try { relay = new Relay(url); } catch (e) { reject(e); return; }
       const timer = setTimeout(() => { relay.close(); reject(new Error('timeout')); }, 8000);
-      relay.on('open', () => relay.send(Object.assign({ t: q, tok: token() }, extra || {})));
+      relay.on('open', () => relay.send(Object.assign({ t: q, tok: token(), dk: devKey() }, extra || {})));
       relay.on(a, m => { clearTimeout(timer); relay.close(); resolve(m.d || null); });
       relay.on('error', () => { clearTimeout(timer); reject(new Error('error')); });
     }));
