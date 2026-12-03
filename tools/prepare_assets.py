@@ -309,6 +309,7 @@ TOKEN_FOCUS = {
     'nejimaru': (0.50, 0.45, 0.78), 'nejimaru_e': (0.50, 0.42, 0.60),
     'hakua': (0.32, 0.36, 0.66), 'hakua_e': (0.36, 0.36, 0.60),
     'sinonome': (0.30, 0.32, 0.66), 'sinonome_e': (0.33, 0.30, 0.58),
+    'kami': (0.52, 0.34, 0.60),  # 神キャラ ミコト（images/kami_mikoto.png）
 }
 
 

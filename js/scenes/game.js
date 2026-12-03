@@ -567,6 +567,15 @@
         name: this.add.text(0, 0, '', TO(14, isMe ? '#fff8a8' : '#ffffff', '#2a1a20', 4)).setOrigin(0.5, 1).setDepth(FX_DEPTH),
         key: null, lx: pb.x, ly: pb.y, walk: 0, flip: false, h: 60, twT: 0, base: 1,
       };
+      // 神キャラ：後光・まわる光の玉などの特別な演出用
+      if (GD.SPECIES[pb.sp] && GD.SPECIES[pb.sp].god) {
+        o.god = {
+          glow: this.add.image(0, 0, 'spark').setBlendMode(Phaser.BlendModes.ADD),
+          rays: this.add.image(0, 0, 'fx_rays').setBlendMode(Phaser.BlendModes.ADD),
+          orbs: [0, 1, 2, 3, 4].map(() => this.add.image(0, 0, 'spark').setBlendMode(Phaser.BlendModes.ADD)),
+          tw: 0,
+        };
+      }
       this.pSprites.set(pb.id, o);
       if (isMe) this.cameras.main.startFollow(o.body, false, 0.14, 0.14, 0, 30);
       return o;
@@ -575,6 +584,7 @@
       const o = this.pSprites.get(id);
       if (!o || id === this.myId) return;
       ['glow', 'rays', 'shadow', 'ring', 'body', 'bubble', 'name'].forEach(k => o[k].destroy());
+      if (o.god) { o.god.glow.destroy(); o.god.rays.destroy(); o.god.orbs.forEach(q => q.destroy()); }
       if (o.emo) o.emo.destroy();
       this.clearOrbit(o);
       this.pSprites.delete(id);
@@ -694,6 +704,34 @@
           o.twT -= dt;
           if (o.twT <= 0) { o.twT = 0.25 - tier * 0.02; FX.twinkle(this, x + Phaser.Math.Between(-D / 2, D / 2), cy + Phaser.Math.Between(-D / 2, D / 2), 1); }
         }
+        // 神キャラ：やわらかい金の光・虹色にまわる後光・まわりを回る光の玉・頭の上の光の輪・足もとの水の渦・舞い上がるキラキラ
+        if (o.god) {
+          const G = o.god, gv = alive && !hid, full = gv && (!this.lowFx || isMe);
+          G.glow.setVisible(gv); G.rays.setVisible(full); G.orbs.forEach(q => q.setVisible(full));
+          if (gv) {
+            G.glow.setPosition(x, cy).setDepth(y - 4).setDisplaySize(D * 2.4, D * 2.4).setTint(0xfff0c0)
+              .setAlpha(0.3 + Math.sin(time / 320) * 0.1);
+          }
+          if (full) {
+            const hue = (time / 3500) % 1;
+            G.rays.setPosition(x, cy).setDepth(y - 4.5).setDisplaySize(D * 3.8, D * 3.8).setAngle(-time / 32)
+              .setTint(Phaser.Display.Color.HSVToRGB(hue, 0.3, 1).color).setAlpha(0.38);
+            G.orbs.forEach((q, i) => {
+              const t = time / 650 + i * Math.PI * 2 / G.orbs.length, front = Math.sin(t) > 0;
+              const os = D * (0.2 + Math.sin(time / 200 + i) * 0.04);
+              q.setPosition(x + Math.cos(t) * D * 0.8, cy + D * 0.15 + Math.sin(t) * D * 0.3).setDepth(front ? y + 1 : y - 1)
+                .setDisplaySize(os, os).setTint(i % 2 ? 0x7af0ff : 0xffd860).setAlpha(0.95);
+            });
+            const g = this.overlay, top = y - (o.dh || D) - 8 - bob;
+            g.lineStyle(6, 0xffe9a0, 0.35); g.strokeEllipse(x, top, D * 0.62, D * 0.17);
+            g.lineStyle(3, 0xfff6d0, 0.95); g.strokeEllipse(x, top, D * 0.55, D * 0.14);
+            const sw2 = 1 + Math.sin(time / 420) * 0.06;
+            g.lineStyle(3, 0x8af0ff, 0.65); g.strokeEllipse(x, y - 2, D * 1.5 * sw2, D * 0.5 * sw2);
+            g.lineStyle(2, 0xfff0b0, 0.5); g.strokeEllipse(x, y - 2, D * 1.9 / sw2, D * 0.64 / sw2);
+            G.tw -= dt;
+            if (G.tw <= 0) { G.tw = 0.07; FX.twinkle(this, x + Phaser.Math.Between(-D * 0.7, D * 0.7), cy + Phaser.Math.Between(-D * 0.6, D * 0.5), 1); }
+          }
+        }
         // シールド・保護中
         const showBubble = alive && !hid && (!!pb.sh || !!pb.pr);
         o.bubble.setVisible(showBubble);
@@ -720,7 +758,7 @@
         const ach = pb.tl ? GD.ACHIEVEMENTS[pb.tl - 1] : null;
         const nmC = cs[3] ? GD.COSMETICS.nm[cs[3] - 1] : null;
         const nameCol = pb.bn ? '#ffd84f' : nmC ? (nmC.css || (c => Phaser.Display.Color.RGBToString(c.r, c.g, c.b))(Phaser.Display.Color.HSVToRGB((time / 1500) % 1, 0.55, 1))) : ncol;
-        o.name.setPosition(x, ny - 6).setText(`${ach ? '【' + ach.title + '】' : ''}${pb.bn ? '💰' : ''}${pb.n}${pb.aw ? ' ✦' + pb.aw : ''}${pb.wd ? ' 💔' : ''}${pb.b ? ' 🤖' : ''}${pb.pr ? ' 🛡' : ''}${pb.so ? ' 🪨' : ''}${pb.hd ? ' 👻' : ''}`).setColor(nameCol);
+        o.name.setPosition(x, ny - 6).setText(`${o.god ? '【神】' : ''}${ach ? '【' + ach.title + '】' : ''}${pb.bn ? '💰' : ''}${pb.n}${pb.aw ? ' ✦' + pb.aw : ''}${pb.wd ? ' 💔' : ''}${pb.b ? ' 🤖' : ''}${pb.pr ? ' 🛡' : ''}${pb.so ? ' 🪨' : ''}${pb.hd ? ' 👻' : ''}`).setColor(nameCol);
         o.name.setVisible(alive && !hid);
         // エモート・ピンズ（頭の上のふきだし）
         if (pb.em !== undefined && alive && !hid) {
