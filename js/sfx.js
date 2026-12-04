@@ -165,7 +165,7 @@
         case 'down': this.tone(330, 0.5, 'triangle', 0.07, -220); break;
         case 'revive': [392, 523, 659].forEach((f, i) => this.tone(f, 0.18, 'sine', 0.06, 0, i * 0.08)); break;
         case 'boss': [110, 98, 82].forEach((f, i) => this.tone(f, 0.45, 'sawtooth', 0.06, 0, i * 0.3)); break;
-        case 'click': this.tone(700, 0.05, 'square', 0.03); break;
+        case 'click': this.tone(700, 0.05, 'square', 0.09); break; // ボタンの音（聞こえやすく大きめ）
         case 'win': [523, 659, 784, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.25, 'triangle', 0.07, 0, i * 0.13)); break;
         case 'lvlBig':
           this.noise(0.4, 0.06, 3000);
