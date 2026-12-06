@@ -252,6 +252,7 @@
       for (const k of ['obake', 'chochin', 'boss1', 'kitsune', 'tanuki', 'boss2', 'oni', 'mujina', 'boss3', 'boss4', 'onimen', 'karakasa', 'nushioni', 'nushitanuki']) {
         this.load.image('ek_' + k, 'assets/ek_' + k + '.png' + V());
       }
+      for (const k of Object.keys(GD.PET_BOSS)) this.load.image('pet_' + k, 'assets/pet_' + k + '.webp' + V()); // ペットのボス
       this.load.image('title_bg', 'assets/title_bg.jpg' + V());
       this.load.image('title_main', 'assets/title_main.jpg' + V());
       this.load.image('home_bg', 'assets/home_bg.jpg' + V());
@@ -452,6 +453,9 @@
         // 進化させたことのある妖怪は、進化後の姿と進化技を見られる
         this.evoBtn = NB(cx + halfW - 74, top + 22, 140, 36, '✨ 進化後を見る', () => { Sfx.play('click'); this.showEvo = !this.showEvo; this.pick(this.sp, true); }, { size: 14, accent: 0xffc040 }).setDepth(5);
         this.evoBtn.setVisible(false);
+        // ペット（サイトのガチャで手に入れたカード・ボスを1匹連れていける）
+        const petLabel = () => '🐾 ペット：' + (Pet.current() ? Pet.name(Pet.current()) : 'なし');
+        this.petBtn = NB(cx - halfW + 84, top + 22, 160, 36, petLabel(), () => { Sfx.play('click'); this.openPetList(() => this.petBtn.setLabel(petLabel())); }, { size: 13, accent: 0x6fe0a0 }).setDepth(5);
       };
       const infoBox = (cx, y, iw, ih, big, phone) => {
         nightFrame(this, cx - iw / 2, y, iw, ih);
@@ -562,6 +566,47 @@
       const picker = monsterPicker(this, w / 2, y + 64, pw - 40, this.sp, k => { this.pick(k); ui.close(); }, { cols: pw < 480 ? 5 : 7, maxSize: 70, depth: 64 });
       ui.onClose = () => picker.destroy();
       add(this.add.text(w / 2, y + 64 + picker.height + 18, '🔒 はガチャ（召喚）で手に入る', TR(14, '#cfc2e6')).setOrigin(0.5, 0));
+    }
+
+    // ペットをえらぶ（モノノカタリガチャで手に入れたカード・ボス）
+    openPetList(done) {
+      if (this.rankBox || this.shopBox || this.nameAsk || this.confirmBox || this.connecting) return;
+      const ui = Shop.overlay(this, '🐾 ペットをえらぶ', 680, 600);
+      const { x, y, pw, ph, w, add } = ui;
+      const list = [null].concat(Pet.owned());
+      let sel = Pet.current();
+      const RC = [0xb9a37a, 0x6ab0ff, 0xffd84a, 0xff4a3a]; // ふつう・キラ・神・ボス
+      const cols = pw < 480 ? 5 : 7, gap = 8, cw = Math.floor((pw - 40 - gap * (cols - 1)) / cols), chh = cw + 22;
+      const top = y + 50, areaH = ph - 50 - 120;
+      const info = add(this.add.text(w / 2, y + ph - 118, '', TR(14, '#fff4dc', '#0a0614', 3, { align: 'center', wordWrap: { width: pw - 40, useAdvancedWrap: true }, lineSpacing: 3 })).setOrigin(0.5, 0));
+      const cells = [];
+      const showInfo = () => {
+        cells.forEach(c => c.draw());
+        if (!sel) info.setText('ペットなし');
+        else info.setText(`${['ふつう', 'キラ', '神', '👹 ボス'][Pet.rank(sel)]}「${Pet.name(sel)}」\n${Pet.desc(sel)}`).setColor(Pet.rank(sel) === 3 ? '#ffb0a0' : '#fff4dc');
+      };
+      if (list.length === 1) {
+        add(this.add.text(w / 2, top + 60, 'まだペットがいません。\n\nモノノカタリ（mononokatari.com）のショップの\nガチャでキャラカードを手に入れると、\n1匹だけ連れていけるようになります。\n\nキャラカード図鑑をコンプリートすると\nとても強い「ボス」も召喚できます！', TR(16, '#ece4fa', '#0a0614', 3, { align: 'center', lineSpacing: 4 })).setOrigin(0.5, 0));
+      }
+      const maxRows = Math.max(1, Math.floor(areaH / (chh + gap)));
+      list.slice(0, maxRows * cols).forEach((k, i) => {
+        const c = i % cols, r = Math.floor(i / cols);
+        const cx = x + 20 + c * (cw + gap) + cw / 2, cy = top + r * (chh + gap);
+        const g = add(this.add.graphics());
+        const rk = k ? Pet.rank(k) : 0;
+        if (k) {
+          const img = add(this.add.image(cx, cy + cw / 2 + 2, this.textures.exists(Pet.tex(k)) ? Pet.tex(k) : '__MISSING'));
+          img.setScale((cw - 12) / Math.max(img.width, img.height));
+        } else add(this.add.text(cx, cy + cw / 2, 'なし', TR(16, '#cfc2e6')).setOrigin(0.5));
+        add(this.add.text(cx, cy + cw + 4, k ? Pet.name(k).replace('（キラ）', '✨') : '連れていかない', TR(cw < 80 ? 10 : 11.5, '#fff8ea', '#0a0614', 3)).setOrigin(0.5, 0));
+        const cell = { draw: () => { g.clear(); g.fillStyle(k && rk === 3 ? 0x3a0c14 : 0x161024, 0.9); g.fillRoundedRect(cx - cw / 2, cy, cw, chh, 8); g.lineStyle(sel === k ? 4 : 2, sel === k ? 0xffffff : RC[rk], sel === k ? 1 : 0.8); g.strokeRoundedRect(cx - cw / 2, cy, cw, chh, 8); } };
+        cells.push(cell);
+        const z = add(this.add.zone(cx, cy + chh / 2, cw, chh).setInteractive({ useHandCursor: true }));
+        z.on('pointerup', () => { sel = k; Pet.set(k); Sfx.play('click'); showInfo(); });
+      });
+      if (list.length > maxRows * cols) add(this.add.text(w / 2, y + ph - 128, `（ほか ${list.length - maxRows * cols} 匹は、強い順に入りきりませんでした）`, TR(11, '#cfc2e6')).setOrigin(0.5));
+      ui.onClose = () => { if (done) done(); }; // えらんだらすぐ決まる。「とじる」で閉じる
+      showInfo();
     }
 
     // ハイスコアランキング（全期間・人のプレイヤーだけ・1人1つの自己ベスト）

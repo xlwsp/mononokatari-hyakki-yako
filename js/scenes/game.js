@@ -600,9 +600,40 @@
       if (!o || id === this.myId) return;
       ['glow', 'rays', 'shadow', 'ring', 'body', 'bubble', 'name'].forEach(k => o[k].destroy());
       if (o.god) { o.god.glow.destroy(); o.god.rays.destroy(); o.god.orbs.forEach(q => q.destroy()); }
+      if (o.pet) o.pet.destroy();
+      if (o.petGlow) o.petGlow.destroy();
       if (o.emo) o.emo.destroy();
       this.clearOrbit(o);
       this.pSprites.delete(id);
+    }
+
+    // ペット：主人のうしろを ふわふわついてくる（ボスは大きく、赤い光をまとう）
+    renderPet(o, pb, x, y, D, dt, time, show) {
+      if (!pb.pe || !show || !window.Pet) {
+        if (o.pet) o.pet.setVisible(false);
+        if (o.petGlow) o.petGlow.setVisible(false);
+        return;
+      }
+      const tk = Pet.tex(pb.pe);
+      if (!this.textures.exists(tk)) return;
+      if (!o.pet) { o.pet = this.add.image(x, y, tk).setOrigin(0.5, 1); o.px = x; o.py = y; o.petK = null; }
+      const boss = pb.pe.startsWith('boss_');
+      if (o.petK !== pb.pe) {
+        o.petK = pb.pe; o.pet.setTexture(tk);
+        if (boss && !o.petGlow) o.petGlow = this.add.image(x, y, 'spark').setBlendMode(Phaser.BlendModes.ADD);
+      }
+      const size = Math.max(boss ? 70 : 44, D * (boss ? 0.95 : 0.6));
+      const sc = size / Math.max(o.pet.width, o.pet.height);
+      const tx = x + (o.flip ? -1 : 1) * (D * 0.55 + size * 0.45), ty = y - 4;
+      const k = Math.min(1, dt * 5);
+      if (Math.hypot(tx - o.px, ty - o.py) > 600) { o.px = tx; o.py = ty; } // 遠くへ飛んだら すぐ横へ
+      o.px += (tx - o.px) * k; o.py += (ty - o.py) * k;
+      const bob = Math.sin(time / 280 + pb.id) * 5 + 10;
+      o.pet.setVisible(true).setPosition(o.px, o.py - bob).setScale(sc).setFlipX(o.flip).setDepth(o.py - 1).setAlpha(pb.hd ? 0.4 : 1);
+      if (o.petGlow) {
+        o.petGlow.setVisible(boss).setPosition(o.px, o.py - bob - size * 0.45).setDepth(o.py - 2).setDisplaySize(size * 1.8, size * 1.8)
+          .setTint(0xff5a3a).setAlpha(0.35 + Math.sin(time / 200) * 0.12);
+      }
     }
 
     setLock(on) {
@@ -671,6 +702,7 @@
         const hid = alive && pb.hd && !isMe;
         o.body.setAlpha(!alive ? 0.25 : pb.hd ? (isMe ? 0.4 : 0.06) : pb.iv ? (Math.floor(time / 80) % 2 ? 0.55 : 1) : 1);
         o.shadow.setVisible(!hid);
+        this.renderPet(o, pb, x, y, D, dt, time, alive && !hid);
         o.pb = pb; o.hid = hid; // 透明のあいだは、オーラ・足もとの輪・キラキラ・まわる装備も見せない
         // 着せ替え：妖怪の色
         const tintC = cs[0] ? GD.COSMETICS.tint[cs[0] - 1] : null;
@@ -1067,6 +1099,7 @@
         switch (ev.e) {
           case 'cu': this.consFx(ev); break; // 使い捨ての道具
           case 'rt': if (ev.p === me) window.__lastRoute = ev; break; // 通った道（やられた画面で見る）
+          case 'psk': if (ev.p === me) this.cameras.main.shake(140, 0.004); break; // ボスのペットの必殺技
           case 'sh': this.spawnProj(ev, age); if (ev.o === me) Sfx.shoot(ev.k); break; // 自分の攻撃を放つ音
           case 'pd': this.freeProj(ev.id); break;
           case 'h': {

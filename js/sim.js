@@ -20,8 +20,11 @@
   const PROTECT_TIME = 10;     // 出撃直後は体当たりされない
   const NEWBIE_LV = 1;         // （レベルによる保護はなし）
   const LOCK_R = 620;          // ロックオン：この距離までの人・ボス・強敵をねらう
-  const NA_HARD_MUL = 10;      // 通常攻撃の弾：ボス・強敵へのダメージ倍率
-  const NA_PVP_MUL = 10;       // 通常攻撃の弾：人へのダメージ倍率
+  const NA_HARD_MUL = 7;       // 通常攻撃の弾：ボス・強敵へのダメージ倍率（10→7 に弱めた）
+  const NA_PVP_MUL = 6;        // 通常攻撃の弾：人へのダメージ倍率（10→6 に弱めた。強すぎたため）
+  const SKILL_HARD_MUL = 4;    // スキル・進化スキル：ボス・強敵へのダメージ倍率（前は1倍で、ほとんど効かなかった）
+  const SKILL_PVP_AOE = 0.16;  // まわりにダメージを出すスキルが人に当たったとき：相手の最大HPの約16%
+  const SKILL_PVP_SHOT = 0.1;  // 弾を撃つスキルが人に当たったとき：1回のスキルで1人に1発まで、約10%
   const PVP_SHOT = 0.06;       // 通常攻撃が人に当たったとき：1秒あたり相手の最大HPの約6%（連射カードで増える）
   const BUMP_CD = 0.55;        // 同じ相手への体当たりの間隔（秒）
   const ELITE_LV = 12;         // このレベルから「強敵」が混ざる
@@ -172,6 +175,35 @@
     { id: 'stone', name: '石化の札', icon: '🪨', price: 300, desc: 'まわりの敵と人を3秒間 石にする' },
     { id: 'poison', name: '毒ポーション', icon: '☠', price: 250, desc: 'まわりに毒の霧。敵と人をじわじわ削る' },
   ];
+  // ペット（モノノカタリガチャで手に入れたカード・ボスを1匹だけ連れていける）。主人のそばで勝手に攻撃する。
+  // 強さ：ふつうのカード ＜ キラ（進化）＜ 神カード ＜ ボス（どの妖怪よりも強い）。ペットの弾は人には当たらない
+  const PET_CARD = {
+    n: { dmg: 9, cd: 0.9, n: 1, speed: 520, r: 9, life: 0.9 },
+    e: { dmg: 14, cd: 0.7, n: 2, speed: 560, r: 10, life: 0.9, pierce: 1 },
+    kami: { dmg: 22, cd: 0.55, n: 3, speed: 620, r: 12, life: 1, pierce: 2, atk: 0.1, def: 0.1 },
+  };
+  // ボス：とても強い弾 ＋ 数秒ごとの必殺技（まわりの敵にまとめて大ダメージ）＋ 主人を強くする特性
+  //   sk: 必殺技 [名前, 間隔(秒), 半径, 威力, 気絶(秒)]  atk/def/regen/mag/spd: 主人への特性
+  const PET_BOSS = {
+    gamaberuga: { name: 'ガマベルガ', dmg: 12, cd: 0.6, n: 4, speed: 620, r: 14, life: 1, pierce: 3, sk: ['大ベロ渦', 4.8, 360, 24, 0.5], mag: 300, regen: 0.01, trait: '経験値をすごく吸い寄せる・HP回復' },
+    red_oni: { name: 'あかおに', dmg: 16, cd: 0.68, n: 3, speed: 600, r: 16, life: 1, pierce: 4, sk: ['金棒大地割り', 4.2, 340, 33, 0.8], atk: 0.35, bump: 1, trait: '攻撃 +35%・体当たり 2倍' },
+    big_tanuki: { name: 'おおだぬき', dmg: 11, cd: 0.6, n: 4, speed: 580, r: 14, life: 1, pierce: 3, sk: ['腹つづみ', 4, 420, 24, 2], def: 0.3, trait: '受けるダメージ -30%・敵を気絶' },
+    boss1: { name: 'おおちょうちん', dmg: 12, cd: 0.52, n: 5, speed: 600, r: 14, life: 1.1, pierce: 3, aoe: 70, slow: 1.5, sk: ['百年鬼火', 4.8, 360, 30, 0.5], atk: 0.2, trait: '弾が爆発・敵を遅くする' },
+    boss2: { name: 'おろち', dmg: 12, cd: 0.6, n: 8, radial: 1, speed: 600, r: 14, life: 1, pierce: 4, sk: ['八岐の牙', 4.5, 390, 31, 0.6], atk: 0.25, def: 0.15, trait: '8方向にかみつく・攻撃と守りアップ' },
+    boss3: { name: 'おにじし', dmg: 18, cd: 0.6, n: 4, speed: 640, r: 15, life: 1, pierce: 4, sk: ['獅子の業火', 4.2, 380, 37, 0.6], atk: 0.5, spd: 0.15, trait: '攻撃 +50%・足が速くなる' },
+    boss4: { name: 'きゅうび', dmg: 16, cd: 0.45, n: 9, radial: 1, speed: 650, r: 15, life: 1.1, pierce: 5, sk: ['九尾の狐火', 3.8, 430, 42, 0.8], atk: 0.4, def: 0.25, regen: 0.02, trait: '攻撃 +40%・守り +25%・HPぐんぐん回復' },
+    bigboss: { name: 'くろけだま', dmg: 22, cd: 0.45, n: 6, speed: 650, r: 18, life: 1.2, pierce: 6, sk: ['呪い文字の大渦', 3.2, 500, 52, 1.2], atk: 0.6, def: 0.4, regen: 0.02, mag: 200, spd: 0.15, trait: '攻撃 +60%・守り +40%・回復・吸い寄せ（伝説）' },
+  };
+  const PET_CARD_IDS = ['hakua', 'uroko', 'sinonome', 'kohaku', 'kuroro', 'rangyo', 'suzune', 'kodama', 'tomosibi', 'gekomaru', 'komori', 'maimai', 'nejimaru'];
+  // ペットの名前をチェックして、強さの表を返す（知らない名前なら null）
+  function petDef(k) {
+    if (typeof k !== 'string') return null;
+    if (k.startsWith('boss_')) { const b = PET_BOSS[k.slice(5)]; return b ? Object.assign({ boss: 1 }, b) : null; }
+    if (k === 'kami') return PET_CARD.kami;
+    const base = k.replace(/_e$/, '');
+    if (!PET_CARD_IDS.includes(base)) return null;
+    return k.endsWith('_e') ? PET_CARD.e : PET_CARD.n;
+  }
   const CONS_SLOTS = 3; // 持っていける種類の数
 
   // エモート（無料）とピンズ（やりこみで買う）
@@ -523,14 +555,54 @@
       this.pmap.set(id, p);
       return p;
     }
-    join(id, name, sp, save, item) {
+    join(id, name, sp, save, item, pet) {
       if (this.pmap.has(id)) return this.pmap.get(id);
       // 満員ならBotに抜けてもらう
       if (this.players.length >= MAX_PLAYERS) this.removeBot();
       const p = this.addPlayer(id, String(name || 'Player').slice(0, 12), false, save && SPECIES[save.sp] ? save.sp : sp);
       if (save) this.loadSave(p, save);
       this.setItem(p, item);
+      this.setPet(p, pet);
       return p;
+    }
+    // ペットを連れていく（主人を強くする特性もここで付ける。セーブには入れない）
+    setPet(p, k) {
+      const d = petDef(k);
+      p.pet = d ? { k, d, cd: 1, sk: 2 } : null;
+      p.petAtk = d ? d.atk || 0 : 0; p.petDef = d ? d.def || 0 : 0; p.petRegen = d ? d.regen || 0 : 0;
+      p.petMag = d ? d.mag || 0 : 0; p.petSpd = d ? d.spd || 0 : 0; p.petBump = d ? d.bump || 0 : 0;
+    }
+    // ペットの攻撃：近くの敵をねらって弾を撃つ。ボスは数秒ごとに必殺技
+    petTick(p, dt) {
+      const pt = p.pet;
+      if (!pt || !p.alive) return;
+      const d = pt.d, pw = this.lvMul(p) * this.atkB(p) * (1 + 0.5 * (p.dmgMul - 1));
+      if (d.sk) {
+        pt.sk -= dt;
+        if (pt.sk <= 0) {
+          const [, cd, R, pow, stun] = d.sk;
+          let hit = 0;
+          this.enemiesIn(p.x, p.y, R, e => {
+            if (e.dead) return;
+            this.damage(e, pow * pw * (isHard(e) ? 2 : 1), p, 0);
+            if (stun && !isBigOne(e)) e.stunT = Math.max(e.stunT || 0, stun);
+            hit++;
+          });
+          pt.sk = hit ? cd : 0.5;
+          if (hit) this.ev({ e: 'bm', x: r1(p.x), y: r1(p.y), r: R });
+          if (hit) this.ev({ e: 'psk', p: p.id, x: r1(p.x), y: r1(p.y), r: R });
+        }
+      }
+      pt.cd -= dt;
+      if (pt.cd > 0) return;
+      const t = this.nearestEnemy(p.x, p.y, d.boss ? 560 : 440);
+      if (!t) { pt.cd = 0.15; return; }
+      const base = Math.atan2(t.y - p.y, t.x - p.x), n = d.n || 1;
+      for (let i = 0; i < n; i++) {
+        const ang = d.radial ? base + (i / n) * Math.PI * 2 : base + (i - (n - 1) / 2) * 0.14;
+        this.spawnProj(p, p.x, p.y - 30, ang, d.speed, d.dmg * pw, d.r, d.life, d.pierce || 0, 'pet', d.aoe, d.slow);
+      }
+      pt.cd = d.cd;
     }
 
     // ---------- セーブ（続きから遊べるように） ----------
@@ -597,6 +669,7 @@
       if (!p || p.alive) return;
       this.resetPlayer(p, sp);
       this.setItem(p, item);
+      if (p.pet) this.setPet(p, p.pet.k); // ペットは再出撃してもいっしょ
       this.ev({ e: 'spawn', p: id, x: r1(p.x), y: r1(p.y) });
     }
     // 強いBot：1位の人の50〜70%のレベルのBotを5〜10人くらいいるようにする（ばちばち戦えるように）
@@ -652,7 +725,7 @@
     // 大きさ：Lv20までは1レベル4ずつ、Lv100までは0.8ずつ、その先は0.3ずつ（大きくなりすぎて画面が見えなくならないように）
     static size(lv, evo) { return (40 + 4 * Math.min(lv, 20) + 0.8 * clamp(lv - 20, 0, 80) + 0.3 * Math.max(0, lv - 100)) * (evo ? 1.3 : 1); }
     // 体当たりのダメージ（レベル・進化・攻撃力・体当たり強化で上がる）
-    bumpPower(p) { return 24 * this.lvMul(p) * p.bumpMul; }
+    bumpPower(p) { return 24 * this.lvMul(p) * p.bumpMul * (1 + (p.petBump || 0)); }
 
     setInput(id, x, y, dash) {
       const p = this.pmap.get(id);
@@ -752,7 +825,7 @@
           p.poisonT -= dt; p.hp -= p.poisonDps * dt;
           if (p.hp <= 0) { this.kill(p, p.poisonBy && p.poisonBy.alive ? p.poisonBy : null); continue; }
         }
-        p.espd = p.spd * mul;
+        p.espd = p.spd * mul * (1 + (p.petSpd || 0));
         // ダッシュとスタミナ
         if (p.sta === undefined) { p.sta = DASH_TIME; p.staLock = false; }
         p.dashing = !!(p.dashIn && !p.staLock && p.sta > 0 && p.tpT <= 0);
@@ -780,7 +853,7 @@
             if (p.route.length > 1600) p.route = p.route.filter((v, i) => (i >> 1) % 2 === 0); // 長くなったら間引く
           }
         }
-        const rg = 0.005 * Math.min(20, (p.cards && p.cards.regen) || 0) + (p.evo ? 0.005 : 0);
+        const rg = 0.005 * Math.min(20, (p.cards && p.cards.regen) || 0) + (p.evo ? 0.005 : 0) + (p.petRegen || 0);
         if (p.woundT > 0) p.woundT -= dt; // 妖気の傷：自然回復しない
         else if (rg > 0) this.healP(p, p.mhp * rg * dt);
       }
@@ -1564,7 +1637,7 @@
 
     // ---------- 戦闘 ----------
     hurtPlayer(p, dmg) {
-      dmg *= starBonus(p.star).def * (1 - (p.itDef || 0)) / (1 + 0.5 * (awakeBonus(p.aw) - 1));
+      dmg *= starBonus(p.star).def * (1 - (p.itDef || 0)) * (1 - (p.petDef || 0)) / (1 + 0.5 * (awakeBonus(p.aw) - 1));
       if (p.shield > 0) {
         const a = Math.min(p.shield, dmg);
         p.shield -= a; dmg -= a;
@@ -1582,7 +1655,7 @@
     }
 
     // 攻撃の倍率：★と覚醒
-    atkB(p) { return starBonus(p.star).atk * awakeBonus(p.aw); }
+    atkB(p) { return starBonus(p.star).atk * awakeBonus(p.aw) * (1 + (p.petAtk || 0)); }
     lvMul(p) { return (1 + 0.06 * (p.lv - 1)) * (p.evo ? 3 : 1); } // 進化すると攻撃・体当たり3倍
 
     // ---------- 装備アイテム（ガチャで手に入る。種類ごとに役割がちがう） ----------
@@ -1776,6 +1849,7 @@
     playerCombat(p, dt) {
       if (!p.alive) return;
       this.itemTick(p, dt);
+      this.petTick(p, dt);
       // 接触ダメージ
       if (p.iframe <= 0) {
         // 当たり判定は見た目の大きさに比例（大きくなるほど当たりやすい）
@@ -1803,14 +1877,20 @@
       // スキル
       p.scd -= dt;
       if (p.scd <= 0) {
-        if (this.useSkill(p, def)) { p.scd = Math.max(def.skill.minCd || 0, def.skill.cd * p.skillCd * (p.evo ? 0.6 : 1) * starBonus(p.star).cd); p.st.su++; }
+        this.skillCast = p; this.skillVh = new Set();
+        const used = this.useSkill(p, def);
+        this.skillCast = null;
+        if (used) { p.scd = Math.max(def.skill.minCd || 0, def.skill.cd * p.skillCd * (p.evo ? 0.6 : 1) * starBonus(p.star).cd); p.st.su++; }
         else p.scd = 0.3;
       }
       // 進化スキル
       if (p.evo) {
         p.scd2 -= dt;
         if (p.scd2 <= 0) {
-          if (this.useEvoSkill(p)) { p.scd2 = this.evoCd(p); p.st.su++; }
+          this.skillCast = p; this.skillVh = new Set();
+          const used2 = this.useEvoSkill(p);
+          this.skillCast = null;
+          if (used2) { p.scd2 = this.evoCd(p); p.st.su++; }
           else p.scd2 = 0.4;
         }
       }
@@ -1851,7 +1931,7 @@
       const es = EVO_SKILLS[p.sp];
       if (!es) return false;
       const pw = this.skillPw(p), area = p.areaMul, fx = p.x, fy = p.y;
-      const sk = (k, r) => this.ev({ e: 'sk', k, p: p.id, sp: p.sp, x: r1(fx), y: r1(fy), r, en: es.name });
+      const sk = (k, r) => { if (['moon', 'venom', 'roar', 'bless', 'nova'].includes(k)) this.skillPvp(p, fx, fy, r); this.ev({ e: 'sk', k, p: p.id, sp: p.sp, x: r1(fx), y: r1(fy), r, en: es.name }); };
       const anyNear = r => !!this.nearestEnemy(fx, fy, r);
       const ring = (n, speed, dmg, rr, life, pierce, kind, off) => { for (let i = 0; i < n; i++) this.spawnProj(p, fx, fy, (i / n + (off || 0)) * Math.PI * 2, speed, dmg, rr, life, pierce, kind); };
       switch (es.id) {
@@ -1972,7 +2052,7 @@
       const pw = p.skillPow * this.lvMul(p) * (evo ? 1.3 : 1) * starBonus(p.star).skill * awakeBonus(p.aw);
       const area = p.areaMul;
       const fx = p.x, fy = p.y;
-      const sk = (r, extra) => this.ev(Object.assign({ e: 'sk', k: id, p: p.id, sp: p.sp, x: r1(fx), y: r1(fy), r }, extra || {}));
+      const sk = (r, extra) => { this.skillPvp(p, fx, fy, r); this.ev(Object.assign({ e: 'sk', k: id, p: p.id, sp: p.sp, x: r1(fx), y: r1(fy), r }, extra || {})); }; // まわりに出すスキルは人にも当たる
       const anyNear = r => !!this.nearestEnemy(fx, fy, r);
       switch (id) {
         case 'tongue': {
@@ -2081,12 +2161,15 @@
     spawnProj(owner, x, y, ang, speed, dmg, r, life, pierce, kind, aoe, slow) {
       const vx = Math.cos(ang) * speed, vy = Math.sin(ang) * speed;
       const pr = { id: this.uid(), o: owner, x, y, vx, vy, dmg, r, life, pierce, k: kind, aoe: aoe || 0, slow: slow || 0, hit: null };
+      // スキルの弾：ボス・強敵によく効き、人にも当たる（1回のスキルで1人に1発まで）
+      if (this.skillCast === owner) { pr.sk = 1; pr.pv = SKILL_PVP_SHOT * Math.sqrt(Math.max(1, owner.skillPow)); pr.vh = this.skillVh; }
       this.projs.push(pr);
       this.ev({ e: 'sh', id: pr.id, x: r1(x), y: r1(y), vx: r1(vx), vy: r1(vy), l: life, k: kind, o: owner.id });
     }
 
     damage(e, dmg, owner, slow) {
       if (e.dead) return;
+      if (this.skillCast && isHard(e)) dmg *= SKILL_HARD_MUL; // スキルをその場で当てたとき
       e.hp -= dmg;
       if (slow) e.slowT = slow;
       if (this.hitEv < 160) { this.hitEv++; this.ev({ e: 'h', i: e.id, d: Math.round(dmg), x: r1(e.x), y: r1(e.y - e.r), o: owner ? owner.id : 0 }); }
@@ -2113,6 +2196,19 @@
       }
     }
 
+    hardMul(pr, e) { return !isHard(e) ? 1 : pr.na ? NA_HARD_MUL : pr.sk ? SKILL_HARD_MUL : 1; }
+    // まわりにダメージを出すスキル：人にも当たる
+    skillPvp(p, x, y, r) {
+      if (!r) return;
+      const pct = SKILL_PVP_AOE * Math.sqrt(Math.max(1, p.skillPow));
+      for (const q of this.players) {
+        if (!this.foeOk(p, q) || this.skillVh && this.skillVh.has(q.id)) continue;
+        const rr = r + this.radius(q) * 0.5;
+        if ((q.x - x) ** 2 + (q.y - y) ** 2 > rr * rr) continue;
+        if (this.skillVh) this.skillVh.add(q.id);
+        this.pvpHit(p, q, pct);
+      }
+    }
     updateProjs(dt) {
       const keep = [];
       for (const pr of this.projs) {
@@ -2140,10 +2236,10 @@
           if ((e.x - pr.x) ** 2 + (e.y - pr.y) ** 2 >= rr * rr) return;
           if (pr.aoe) {
             this.ev({ e: 'bm', x: r1(pr.x), y: r1(pr.y), r: pr.aoe });
-            this.enemiesIn(pr.x, pr.y, pr.aoe, e2 => this.damage(e2, pr.dmg * (pr.na && isHard(e2) ? NA_HARD_MUL : 1), pr.o, pr.slow));
+            this.enemiesIn(pr.x, pr.y, pr.aoe, e2 => this.damage(e2, pr.dmg * this.hardMul(pr, e2), pr.o, pr.slow));
             gone = true; return false;
           }
-          this.damage(e, pr.dmg * (pr.na && isHard(e) ? NA_HARD_MUL : 1), pr.o, pr.slow);
+          this.damage(e, pr.dmg * this.hardMul(pr, e), pr.o, pr.slow);
           pr.pierce--;
           if (pr.pierce < 0) { gone = true; return false; }
           (pr.hit || (pr.hit = new Set())).add(e.id);
@@ -2181,7 +2277,7 @@
           for (const p of this.players) {
             if (!p.alive) continue;
             const dx = p.x - g.x, dy = p.y - g.y;
-            const mg = p.magnet + (p.itMag || 0) + this.radius(p); // 体が大きいほど吸い寄せる範囲も広い
+            const mg = p.magnet + (p.itMag || 0) + (p.petMag || 0) + this.radius(p); // 体が大きいほど吸い寄せる範囲も広い
             if (Math.abs(dx) > mg || Math.abs(dy) > mg) continue;
             if (dx * dx + dy * dy < mg * mg) { g.pull = p; break; }
           }
@@ -2228,6 +2324,7 @@
         bt: p.tpT > 0 ? 1 : 0, tp: p.tp, iv: p.iframe > 0 ? 1 : 0, bn: this.bounty === p ? 1 : 0,
         it: p.item ? p.item.t * 8 + p.item.r : -1,
         ds: p.dashing ? 1 : undefined, wd: p.woundT > 0 ? 1 : undefined, aw: p.aw || undefined, cs: p.cs && p.cs.some(v => v) ? p.cs : undefined, tl: p.tl || undefined,
+        pe: p.pet ? p.pet.k : undefined, // 連れているペット
         hd: p.invT > 0 ? 1 : undefined, so: p.stoneT > 0 ? 1 : undefined, em: p.emoT > 0 ? p.emo : undefined,
       };
     }
@@ -2495,7 +2592,7 @@
     UNLOCKS, UNLOCK_AT, ITEMS, RARITIES, ORBIT_SPEED, RIFT_LV, NUSHI_NAME, DASH_TIME, DASH_RECHARGE, DASH_MUL, itemCount, itemShow, itemInfo, isCombo, AWAKE_MAX, awakeCost, awakeBonus, AWAKE_COLORS, COSMETICS, COS_SLOTS, COS_SLOT_NAME, ACHIEVEMENTS, ACH_STAT_NAME, ITEM_PLUS_MAX, ITEM_PLUS_STEP, STARTERS, BOT_KEYS, CHARA_RARITY, CHARA_RATES, STAR_NEED, starOf, starBonus,
     WORLD, TICK, EDGE, VIEW_R, RADAR_R, MAX_PLAYERS, EVOLVE_LV, PROTECT_TIME, NEWBIE_LV, generateMap, resolve, auraTier,
     SPECIES, SPECIES_KEYS, ENEMY_TYPES, ENEMIES, UPGRADES, COLORS, upgradeText,
-    xpNeed, clamp,
+    xpNeed, clamp, PET_BOSS, PET_CARD, petDef,
   };
   global.GameSim = GameSim;
 })(typeof window !== 'undefined' ? window : globalThis);

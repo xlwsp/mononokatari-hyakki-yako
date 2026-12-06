@@ -16,6 +16,7 @@ import json
 import mimetypes
 import os
 import random
+import re
 import socket
 import struct
 import sys
@@ -1247,7 +1248,9 @@ def handle_msg(c: Client, text: str):
         sp = state['sp'] if state else str(m.get('sp') or '')
         if not state and not profiles.owns(tok, sp):
             sp = 'gekomaru'  # 持っていない妖怪では始められない
-        world.joins.append([c.id, c.name, sp, state, profiles.item_for(tok, sp)])
+        pet = m.get('pet')
+        pet = pet if isinstance(pet, str) and len(pet) <= 24 and re.fullmatch(r'[a-z0-9_]+', pet) else None  # 連れていくペット（中身は sim でチェック）
+        world.joins.append([c.id, c.name, sp, state, profiles.item_for(tok, sp), pet])
         c.send({'t': 'joined', 'id': c.id, 'seed': world.seed, 'v': VERSION, 'cont': 1 if state else 0, 'sp': sp})
         log(c.name, 'joined', '(online %d)' % len(world.members))
         if CHAT_ON:

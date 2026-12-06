@@ -201,7 +201,7 @@
       const offs = [];
       const done = () => offs.forEach(f => f());
       const timer = setTimeout(() => { done(); relay.close(); reject(new Error('サーバーが応答しません')); }, 10000);
-      offs.push(relay.on('open', () => relay.send({ t: 'join', name, sp, tok: token(), cont: !!cont })));
+      offs.push(relay.on('open', () => relay.send({ t: 'join', name, sp, tok: token(), cont: !!cont, pet: window.Pet ? Pet.current() : null })));
       offs.push(relay.on('joined', m => {
         clearTimeout(timer); done();
         const ss = new Session({ myId: m.id, seed: m.seed, relay, sp, name }); ss.cont = !!m.cont; if (m.sp) ss.sp = m.sp; resolve(ss);

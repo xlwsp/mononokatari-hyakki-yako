@@ -77,7 +77,7 @@
 
   // 弾：モンスターごとの色（サイズは攻撃の当たり判定から）
   function projTable() {
-    const t = { player: [0x8fe8ff, 22], tongue: [0xff7a90, 30] };
+    const t = { player: [0x8fe8ff, 22], tongue: [0xff7a90, 30], pet: [0xffb04a, 26] }; // pet: ペットの弾（だいだい色）
     for (const k of GD.SPECIES_KEYS) {
       const sp = GD.SPECIES[k];
       t[k] = [sp.color === 0xe8f0ff ? 0xb8d8ff : sp.color, Math.max(16, sp.atk.r * 2 + 8 + (sp.atk.aoe ? 8 : 0))];
