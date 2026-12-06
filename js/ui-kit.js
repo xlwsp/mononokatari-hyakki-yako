@@ -12,6 +12,51 @@
     blue: 0x6fb6e8, blueDark: 0x3f7fae, red: 0xe8615a, gray: 0xb9ad9c, grayDark: 0x8a7e6e,
   };
 
+  // 文字の描き直しを減らす：Phaser は「同じ色」「同じ折り返し幅」を設定しただけでも文字を描き直す。
+  // 絵文字入りの文字は描くのがとても重い（スマホだと1回で数十ミリ秒）ので、変わっていないときは何もしない
+  (function () {
+    const TS = Phaser.GameObjects.TextStyle.prototype;
+    const setColor = TS.setColor, setWrap = TS.setWordWrapWidth, setAlign = TS.setAlign;
+    TS.setColor = function (c) { return this.color === c ? this.parent : setColor.call(this, c); };
+    TS.setWordWrapWidth = function (w, adv) {
+      return this.wordWrapWidth === w && this.wordWrapUseAdvanced === !!adv ? this.parent : setWrap.call(this, w, adv);
+    };
+    TS.setAlign = function (a) { return this.align === (a === undefined ? 'left' : a) ? this.parent : setAlign.call(this, a); };
+  })();
+
+  // 絵文字を、遊び始める前（メニュー画面のひまなとき）に一度描いておく。
+  // はじめて描く絵文字はとても重く、プレイ開始の瞬間に画面が止まって見える原因になっていたため
+  let warmedGlyphs = false;
+  function warmGlyphs() {
+    if (warmedGlyphs) return;
+    warmedGlyphs = true;
+    let emo = '⚔️⚡✨🏹💥⏱️🌀❤️💚🧲💢👑💨🎯😊🚪🔊🔉🔇🤖👹🛡🔒🎁⭐🔥💀🏆🎉💤🌙';
+    try {
+      const G = window.GD || {};
+      (G.CONSUMABLES || []).forEach(c => { emo += c.icon; });
+      (G.EMOTES || []).forEach(t => { emo += t.split(' ')[0]; });
+      (G.PINS || []).forEach(p => { emo += p.e; });
+    } catch (e) { /* noop */ }
+    const jobs = [];
+    for (const f of [FONT, DISPLAY, BRUSH, 'Courier']) for (const s of [12, 13, 14, 15, 16, 20, 22, 26]) jobs.push([f, s]);
+    let i = 0, cx = null;
+    // 少しずつ描いて、メニュー画面がカクつかないようにする
+    const step = () => {
+      try {
+        if (!cx) { const cv = document.createElement('canvas'); cv.width = 64; cv.height = 64; cx = cv.getContext('2d'); }
+        const t0 = performance.now();
+        while (i < jobs.length && performance.now() - t0 < 8) {
+          const [f, s] = jobs[i++];
+          cx.font = `800 ${s}px ${f}`;
+          cx.clearRect(0, 0, 64, 64);
+          cx.lineWidth = 3; cx.strokeText(emo, 0, s); cx.fillText(emo, 0, s);
+        }
+        if (i < jobs.length) setTimeout(step, 40);
+      } catch (e) { /* noop */ }
+    };
+    setTimeout(step, 400);
+  }
+
   function T(size, color, extra) {
     return Object.assign({
       fontFamily: FONT, fontSize: Math.round(size) + 'px', color: color || C.brownCss, fontStyle: '800',
@@ -348,5 +393,5 @@
     document.body.classList.toggle('playing', !!on);
   }
 
-  window.UI = { FONT, DISPLAY, BRUSH, C, T, TO, TB, TR, panel, button, nightFrame, frameDraw, cornerGems, keyNav, forestBackdrop, isMobile, isTouch, isFull, mobileEnter, lockOrient, setPlaying, applyViewport, attachViewport, domRoot, VP, pauseInput, guardDom };
+  window.UI = { FONT, DISPLAY, BRUSH, warmGlyphs, C, T, TO, TB, TR, panel, button, nightFrame, frameDraw, cornerGems, keyNav, forestBackdrop, isMobile, isTouch, isFull, mobileEnter, lockOrient, setPlaying, applyViewport, attachViewport, domRoot, VP, pauseInput, guardDom };
 })();

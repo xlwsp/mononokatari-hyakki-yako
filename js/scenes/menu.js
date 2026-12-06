@@ -282,6 +282,7 @@
       if (!GD.SPECIES[this.sp] || !Unlock.ok(this.sp)) this.sp = 'gekomaru';
       this.connecting = false;
       this.build();
+      UI.warmGlyphs(); // 遊び始める前に絵文字を用意（開始直後に止まらないように）
       this.onResize = () => {
         // 名前の入力中（スマホのキーボードが出て画面サイズが変わったとき）は作り直さず、閉じてから
         if (this.nameEditor && this.nameEditor.isOpen()) { this.resizePending = true; return; }

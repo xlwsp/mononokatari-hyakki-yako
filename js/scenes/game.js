@@ -81,6 +81,9 @@
       try { if (localStorage.getItem('nakama_lock') === '1') this.session.lock(true); } catch (e) { /* noop */ }
       this.session.onLost = msg => this.lost(msg);
 
+      // 遊び始めの数フレームは重い（地面・文字・UIの用意）ので、そのあいだは画面を暗いまま隠しておく
+      this.revealed = false; this.warmFrames = 0; this.warmAt = 0;
+      this.cameras.main.setAlpha(0);
       this.applyZoom();
       this.onResize = () => this.applyZoom();
       this.scale.on('resize', this.onResize);
@@ -235,7 +238,18 @@
         const k = cx + ',' + cy;
         if (!this.chunks.has(k)) this.makeChunk(k);
       }
+      this.warmAt = performance.now();
+    }
+
+    // 用意が終わって、何フレームか動いてから見せる（重い一瞬を見せない）
+    reveal() {
+      if (this.revealed) return;
+      this.revealed = true;
+      const cam = this.cameras.main;
+      cam.setAlpha(1);
       cam.fadeIn(450, 14, 16, 34);
+      const uc = this.ui && this.ui.cameras && this.ui.cameras.main;
+      if (uc) this.tweens.add({ targets: uc, alpha: 1, duration: 450 });
     }
 
     updateChunks() {
@@ -359,6 +373,7 @@
     step(time, deltaMs) {
       const dt = Math.min(0.05, deltaMs / 1000);
       this.frame++;
+      if (!this.revealed && this.warmAt && (++this.warmFrames >= 6 || performance.now() - this.warmAt > 2500)) this.reveal();
       this.updateFlies(dt, time);
       if (!this.snaps.length) return;
       const now = performance.now() / 1000;

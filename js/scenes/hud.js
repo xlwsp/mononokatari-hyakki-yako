@@ -99,6 +99,7 @@
     create() {
       this.ready = false;
       this.gs = this.scene.get('Game');
+      if (this.gs && !this.gs.revealed) this.cameras.main.setAlpha(0); // ゲーム画面の用意ができるまで隠す（game.js の reveal で出す）
       this.g = this.add.graphics();
       this.mg = this.add.graphics().setDepth(2);
       this.hurt = this.add.rectangle(0, 0, 10, 10, 0xff3030, 0).setOrigin(0).setDepth(50);
