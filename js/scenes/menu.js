@@ -20,7 +20,7 @@
     sub.textContent = opt.sub || 'ランキングやほかの人の画面に表示されます（12文字まで）';
     sub.style.cssText = 'font-weight:800;font-size:13px;color:#cfc2e6;margin-bottom:12px;';
     const inp = document.createElement('input');
-    inp.type = 'text'; inp.maxLength = 12; inp.placeholder = 'ゆうしゃ'; inp.value = opt.value || '';
+    inp.type = 'text'; inp.maxLength = 12; inp.placeholder = 'プレイヤー'; inp.value = opt.value || '';
     inp.autocomplete = 'off'; inp.enterKeyHint = 'done';
     inp.style.cssText = 'width:100%;box-sizing:border-box;height:52px;border-radius:12px;border:2px solid #fff;background:#140e24;padding:0 12px;font-family:inherit;font-weight:800;font-size:20px;color:#fff4e6;outline:none;text-align:center;';
     const row = document.createElement('div');
@@ -58,6 +58,8 @@
     set(k, v) { try { localStorage.setItem('nakama_' + k, v); } catch (e) { /* noop */ } },
   };
   window.Store = store;
+  // 最初の名前は「プレイヤー」（前の最初の名前「ゆうしゃ」のままの人も、プレイヤーにそろえる）
+  if (store.get('name', '') === 'ゆうしゃ') store.set('name', 'プレイヤー');
 
   // 持っている妖怪と★（サーバーのプロフィールが正。すぐ表示できるようにこの端末にも覚えておく）
   const Unlock = {
@@ -372,7 +374,7 @@
     }
     getName() {
       const v = (this.input_ && this.input_.node.value || '').trim();
-      return (v || 'ゆうしゃ').slice(0, 12);
+      return (v || 'プレイヤー').slice(0, 12);
     }
     // その妖怪を進化させたことがあるか（妖怪ごとの最高レベルで判断）
     evolved(k) { const st = this.prof && this.prof.st; return !!st && (st[k + ':lv'] || 0) >= GD.EVOLVE_LV; }
@@ -816,14 +818,14 @@
       this.confirmBox = { close };
     }
 
-    // 名前が空のまま始めようとしたら、名前を入れてもらう（空のまま「けってい」なら「ゆうしゃ」で始める）
+    // 名前が空のまま始めようとしたら、名前を入れてもらう（空のまま「けってい」なら「プレイヤー」で始める）
     askName() {
       if (this.nameAsk) return;
       this.nameAsk = { close: () => {} };
       Sfx.play('card');
       this.editName({
-        title: 'なまえを入力してね！', sub: 'ランキングに表示されます（空のままなら「ゆうしゃ」）', cancelLabel: 'もどる',
-        then: v => { this.nameAsk = null; if (this.input_) this.input_.node.value = v || 'ゆうしゃ'; this.nameAsked = true; this.go(this.goCont); },
+        title: 'なまえを入力してね！', sub: 'ランキングに表示されます（空のままなら「プレイヤー」）', cancelLabel: 'もどる',
+        then: v => { this.nameAsk = null; if (this.input_) this.input_.node.value = v || 'プレイヤー'; this.nameAsked = true; this.go(this.goCont); },
         onCancel: () => { this.nameAsk = null; },
       });
     }

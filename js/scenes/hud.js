@@ -446,8 +446,9 @@
 
     // ---------- 全体チャット（友達と遊ぶ間だけ。サーバーの CHAT_ON で切りかえ） ----------
     setupChat() {
+      const CHAT = false; // チャットはなし（もどすときは true に。サーバーの CHAT_ON も）
       const ss = this.gs.session;
-      if (!ss || !ss.say) return;
+      if (!CHAT || !ss || !ss.say) return;
       const box = this.chatBox = document.createElement('div');
       box.style.cssText = 'position:fixed;left:12px;top:150px;max-width:340px;z-index:20;pointer-events:none;font-family:"M PLUS Rounded 1c",sans-serif;font-weight:800;font-size:14px;line-height:1.35;';
       UI.domRoot().appendChild(box);
@@ -889,14 +890,18 @@
       const bh = this.optH * s, gap = 6 * s, aw = 44 * s, tw = 104 * s;
       const ob = this.optBtn.getBounds();
       const x0 = ob.x, y = ob.centerY;
-      // 右がわ（スキルのボタン）にぶつかるときは、2段にする
+      // 横1列に入るときは横に。入らないとき（全画面でない小さい画面など）は、◀の下に縦1列に並べる
       const maxX = (this.helpPos ? this.helpPos.x - this.helpPos.r : L.w) - 10;
-      let x = x0, row = 0;
+      const rowW = aw + (items.length - 1) * (tw + gap);
+      const down = x0 + rowW > maxX;
+      let x = x0;
       const objs = [];
-      items.forEach(it => {
+      items.forEach((it, k) => {
         const w = it.arrow ? aw : tw;
-        if (!it.arrow && x + w > maxX && x > x0 + aw + gap) { row++; x = x0 + aw + gap; }
-        const cx = x + w / 2, cy = y + row * (bh + gap);
+        let cx, cy;
+        // たて並び：ふつうは下へ。ボタンが画面の下にあるとき（縦長の画面）は上へ
+        if (down) { cx = x0 + (it.arrow ? aw : tw) / 2; cy = y + (L.portrait ? -1 : 1) * k * (bh + gap); }
+        else { cx = x + w / 2; cy = y; }
         const c = this.add.container(cx, cy).setDepth(9);
         const g = this.add.graphics();
         const col = it.arrow ? 0xffe7a0 : it.col;
@@ -909,9 +914,13 @@
         c.add(g);
         const ref = {};
         if (it.arrow) {
-          // ◀（もどる）
-          g.fillStyle(0xffe7a0, 1);
-          g.fillTriangle(-9 * s, 0, 7 * s, -11 * s, 7 * s, 11 * s);
+          // ◀（もどる）：たて並びのときは ▲（上にしまう）
+          const ar = this.add.graphics();
+          ar.fillStyle(0xffe7a0, 1);
+          if (down && L.portrait) ar.fillTriangle(0, 9 * s, -11 * s, -7 * s, 11 * s, -7 * s);
+          else if (down) ar.fillTriangle(0, -9 * s, -11 * s, 7 * s, 11 * s, 7 * s);
+          else ar.fillTriangle(-9 * s, 0, 7 * s, -11 * s, 7 * s, 11 * s);
+          c.add(ar);
         } else {
           const z = bh * 0.62;
           const ig = this.add.graphics().setPosition(-w / 2 + 6 * s + z / 2, 0);
@@ -947,7 +956,7 @@
         { x: dp.cx, y: dp.cy, r: dp.R + 8, text: touch ? 'おしているあいだダッシュ！ 輪はスタミナ' : 'Shift／Space でダッシュ！ 輪はスタミナ' },
       ];
       if (sb) steps.push({ x: sb.cx, y: sb.cy, r: sb.r + 8, text: touch ? 'タップで、キャラとスキルの説明' : 'マウスを乗せると、キャラとスキルの説明' });
-      steps.push({ x: ab.centerX, y: ab.centerY, r: Math.max(ab.width, ab.height) / 2 + 6, text: 'オプション：退出・音・チャット・カードの自動えらび' });
+      steps.push({ x: ab.centerX, y: ab.centerY, r: Math.max(ab.width, ab.height) / 2 + 6, text: 'オプション：退出・音・カードの自動えらび' });
       const D = 200, objs = [];
       const dim = this.add.graphics().setDepth(D);
       const ring = this.add.graphics().setDepth(D + 1);

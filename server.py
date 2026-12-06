@@ -27,7 +27,7 @@ PORT = int(sys.argv[1]) if len(sys.argv) > 1 else int(os.environ.get('PORT', 876
 GUID = '258EAFA5-E914-47DA-95CA-C5AB0DC85B11'
 MAX_HUMANS = 50
 # 全体チャット（友達と遊ぶ間だけ。Falseにすると消える）
-CHAT_ON = True
+CHAT_ON = False
 CHAT_LOG = []  # 最近のチャット（入ってきた人にも見せる）
 TICK = 0.05
 JSC = '/System/Library/Frameworks/JavaScriptCore.framework/Versions/Current/Helpers/jsc'
