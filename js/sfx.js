@@ -19,8 +19,6 @@
     hakua: [660, 0.1, 'sawtooth', 0.02, -300, 0.025, 3500],
     sinonome: [1318, 0.12, 'sine', 0.03, 0],
   };
-  // 音声ファイルで鳴らす音と、その大きさ（宝石・ダメージ・ボス登場・ボタン・勝利）
-  const SAMPLE_VOL = { gem: 0.35, hurt: 0.7, boss: 0.8, click: 0.8, win: 0.8 };
   const Sfx = {
     ctx: null,
     muted: false,
@@ -28,32 +26,6 @@
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; }
-      this.loadSamples();
-    },
-    // ---- AI（Stable Audio 3）で作った和の効果音。読み込めるまで・読めないときは合成の音 ----
-    buf: {},
-    loadSamples() {
-      const c = this.ctx;
-      if (!c || this.samplesAsked) return;
-      this.samplesAsked = true;
-      for (const k of Object.keys(SAMPLE_VOL)) {
-        fetch('assets/sfx/' + k + '.m4a').then(r => r.arrayBuffer())
-          .then(a => new Promise((ok, ng) => c.decodeAudioData(a, ok, ng)))
-          .then(b => { this.buf[k] = b; })
-          .catch(() => { /* 合成の音のまま */ });
-      }
-    },
-    // 鳴らせたら true。rate で高さを変える
-    sample(k, rate = 1, gain = 1) {
-      const c = this.ctx;
-      if (!c || this.muted || !this.buf[k]) return false;
-      const s = c.createBufferSource(), g = c.createGain();
-      s.buffer = this.buf[k];
-      s.playbackRate.value = rate;
-      g.gain.value = SAMPLE_VOL[k] * gain;
-      s.connect(g); g.connect(c.destination);
-      s.start();
-      return true;
     },
     tone(freq, dur, type = 'sine', vol = 0.05, slide = 0, delay = 0) {
       const c = this.ctx;
@@ -91,7 +63,6 @@
       this.last.gemL = now;
       const scale = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
       const n = scale[Math.min(this.ladder++, scale.length - 1)];
-      if (this.sample('gem', Math.pow(2, n / 24))) return;   // 続けて拾うほど 少しずつ高く
       this.tone(784 * Math.pow(2, n / 12), 0.07, 'sine', 0.04);
     },
     // コンボが増えるほど高くなる撃破音
@@ -182,7 +153,6 @@
       const gap = { gem: 55, hit: 70, kill: 60 }[name] || 0;
       if (gap && now - (this.last[name] || 0) < gap) return;
       this.last[name] = now;
-      if (SAMPLE_VOL[name] && this.sample(name, name === 'gem' ? 0.95 + Math.random() * 0.1 : 1)) return;
       switch (name) {
         case 'zap': this.tone(1400, 0.12, 'sawtooth', 0.025, -1100); this.noise(0.1, 0.03, 6000); break;
         case 'wind': this.noise(0.3, 0.05, 900); this.tone(300, 0.25, 'sine', 0.02, 260); break;
