@@ -256,8 +256,8 @@
       const list = [{ i: -1, s: '⏹ 自動OFF', col: 0x8a8a96 }].concat(AUTO_MODES.map((m, i) => ({ i, s: m.s, col: AUTO_COL[m.t] })));
       const bw = Math.round(150 * s), bh = Math.round(36 * s), gap = 6;
       const pw = bw + 16, ph = list.length * (bh + gap) + gap + 26;
-      const ob = this.optBtn.getBounds();
-      const px = Phaser.Math.Clamp(ob.x, 8, L.w - pw - 8), py = Phaser.Math.Clamp(ob.bottom + 8, 8, L.h - ph - 8);
+      const ob = this.optBtn.getBounds(), rb = this.optRow ? this.optRow.bottom : ob.bottom;
+      const px = Phaser.Math.Clamp(ob.x, 8, L.w - pw - 8), py = Phaser.Math.Clamp(rb + 8, 8, L.h - ph - 8);
       const cur = this.autoCard ? AUTO_MODES.findIndex(m => m.t === this.autoPri) : -1;
       const objs = [UI.nightFrame(this, px, py, pw, ph, { alpha: 0.88 }).setDepth(60)];
       objs.push(this.add.text(px + pw / 2, py + 7, '優先するカードの色', TR(12 * s, '#d8ccf0', '#0a0614', 3)).setOrigin(0.5, 0).setDepth(61));
@@ -303,11 +303,10 @@
       g.clear();
       const cn = me.cn || [];
       if (!dp) return;
-      const r = L.phone ? 34 : L.tablet ? 32 : L.compact ? 22 : 25, step = r * 2 + (L.phone || L.tablet ? 12 : 10);
-      // 置き場所：スマホ縦は ダッシュの上に縦に、スマホ横はレーダーの上に右から横に、パソコンは ダッシュの左に横に
+      const r = L.phone ? 27 : L.tablet ? 30 : L.compact ? 22 : 25, step = r * 2 + (L.phone || L.tablet ? 10 : 8);
+      // 置き場所：スマホ縦は ダッシュの上に縦に。それ以外は いちばん下の段に、ダッシュの左から 道具 → エモート → ロックオン
       const pos = i => (L.portrait ? { x: dp.cx, y: dp.cy - dp.R - 18 - r - i * step }
-        : L.phone ? { x: L.w - 12 - r - i * step, y: Math.min(L.mmY, dp.cy - dp.R) - 16 - r }
-          : { x: dp.cx - dp.R - 18 - r - i * step, y: dp.cy });
+        : { x: dp.cx - dp.R - 14 - r - i * step, y: L.h - 12 - r });
       this.itSlots.forEach((sl, i) => {
         const it = cn[i], def = it && GD.CONSUMABLES.find(c => c.id === it[0]);
         const show = !!def;
@@ -325,6 +324,7 @@
       // エモートのボタン：道具の並びの先
       const n = cn.length;
       const e = L.portrait ? { x: dp.cx - dp.R - 18 - r, y: dp.cy } : pos(n);
+      this.itemsLeft = L.portrait ? null : pos(n + 1).x - r; // 下の段の左はし（カード情報がここまで）
       this.emoPos = e;
       g.fillStyle(0x07050f, 0.65); g.fillCircle(e.x, e.y, r);
       g.lineStyle(2.5, 0xffffff, 0.95); g.strokeCircle(e.x, e.y, r);
@@ -332,7 +332,7 @@
       this.emoZone.setPosition(e.x, e.y).setSize(r * 2 + 6, r * 2 + 6);
       if (this.emoZone.input) this.emoZone.input.hitArea.setTo(0, 0, r * 2 + 6, r * 2 + 6);
       // ロックオン：スマホ縦はエモートの左、それ以外はダッシュの上
-      const lp = L.portrait ? { x: e.x - step, y: e.y } : L.phone ? pos(n + 1) : { x: dp.cx, y: dp.cy - dp.R - 16 - r };
+      const lp = L.portrait ? { x: e.x - step, y: e.y } : pos(n + 1);
       const lk = !!me.lk;
       g.fillStyle(lk ? 0x4a2a08 : 0x07050f, lk ? 0.85 : 0.65); g.fillCircle(lp.x, lp.y, r);
       g.lineStyle(2.5, lk ? 0xffc040 : 0xffffff, 0.95); g.strokeCircle(lp.x, lp.y, r);
@@ -361,7 +361,7 @@
     }
     drawDash(me) {
       const L = this.L, g = this.dashG;
-      const R = L.phone ? 62 : L.tablet ? 60 : L.compact ? 38 : 44;
+      const R = L.phone ? 56 : L.tablet ? 58 : L.compact ? 38 : 44;
       // 置き場所：パソコンはレーダーの左。スマホ横画面はレーダーの真上。
       // スマホ縦画面は右はしで、スキル欄・カード一覧より上（重ならないように実際の位置を見て決める）
       let cx, cy;
@@ -753,18 +753,20 @@
       const cards = this.gs.myCards || {}, L = this.L;
       const short = L.compact;
       const parts = UP_ORDER.filter(k => cards[k] > 0).map(k => `${UP_ICON[k]}${short ? '' : UP_SHORT[k]}×${cards[k]}${k === 'hp' ? '/30' : k === 'regen' ? '/20' : ''}`);
-      const key = parts.join(' ') + '|' + L.w + '|' + L.h + '|' + (this.skPos ? this.skPos.y : 0) + (this.skBtn ? 'b' : '');
+      const key = parts.join(' ') + '|' + L.w + '|' + L.h + '|' + (this.skPos ? this.skPos.y : 0) + (this.skBtn ? 'b' : '') + '|' + Math.round(this.itemsLeft || 0);
       if (key === this.cardBagKey) return;
       this.cardBagKey = key;
       const g = this.cardBagG;
       g.clear();
       if (!parts.length || (!this.skPos && !this.skBtn)) { this.cardBag.setText(''); this.bagTop = null; return; }
       // スマホ：左下（移動）をあけるため、左上のボタンの段の下に置く
-      const top = this.skBtn ? (L.portrait ? 150 : (this.rowBottom || L.hud.y + L.hud.h + 48) + 8) : 0;
-      const w = this.skBtn ? Math.min(330, (L.portrait ? L.lb.x : L.w * 0.45) - 20) : Math.min(L.portrait ? L.w - 20 : 330, L.w - 20);
+      // 左下（さわっても反応しない。うしろの移動のじゃまをしない）。右はしは下の段のボタンの手前まで
+      const top = this.skBtn && L.portrait ? 150 : 0;
+      const w = this.skBtn ? Math.max(140, Math.min(330, (L.portrait ? L.lb.x : this.itemsLeft || L.w * 0.45) - 30)) : Math.min(L.portrait ? L.w - 20 : 330, L.w - 20);
       this.cardBag.setText(parts.join('  ')).setWordWrapWidth(w - 16, true).setFontSize(short ? 15 : 14);
       const h = this.cardBag.height + 10;
-      const x = this.skBtn ? 12 : L.portrait ? (L.w - w) / 2 : this.skPos.x, y = this.skBtn ? top : this.skPos.y - h - 8;
+      const x = this.skBtn ? 12 : L.portrait ? (L.w - w) / 2 : this.skPos.x;
+      const y = this.skBtn ? (L.portrait ? top : L.h - h - 12) : this.skPos.y - h - 8;
       g.fillStyle(0x161c30, 0.62); g.fillRoundedRect(x, y, Math.min(w, this.cardBag.width + 16), h, 8);
       g.lineStyle(1.5, 0xf0c35a, 0.6); g.strokeRoundedRect(x, y, Math.min(w, this.cardBag.width + 16), h, 8);
       this.cardBag.setPosition(x + 8, y + 5);
@@ -793,8 +795,9 @@
       // 左：HPの枠と、その下のボタンの段（退出・♪・チャット・自動）の右はし
       let left = L.hud.x + L.hud.w;
       const btns = [this.optBtn].filter(b => b && b.visible);
-      const rowBot = Math.max(...btns.map(b => b.getBounds().bottom), L.hud.y + L.hud.h);
+      let rowBot = Math.max(...btns.map(b => b.getBounds().bottom), L.hud.y + L.hud.h);
       btns.forEach(b => { left = Math.max(left, b.getBounds().right); });
+      if (this.optRow) { left = Math.max(left, this.optRow.right); rowBot = Math.max(rowBot, this.optRow.bottom); }
       const right = L.lb.x - (this.skBtn ? this.skBtn.r * 2 + 20 : 0);
       const w = Math.min(420, right - left - 24);
       if (w >= 220) return { cx: (left + right) / 2, y: y0, w };
@@ -844,10 +847,10 @@
     setupOptions() {
       // 前の4つのボタンは使わない（中の処理だけ使う）
       [this.exitBtn, this.bgmBtn, this.chatBtn, this.autoBtn].forEach(b => b && b.setVisible(false).setPosition(-500, -500));
-      const W0 = 128, H0 = 44;
+      const W0 = 140, H0 = 44;
       const c = this.add.container(0, 0).setDepth(8);
       const g = this.add.graphics();
-      const t = this.add.text(-W0 / 2 + 46, 0, 'メニュー', TB(17, '#fff8f0', '#0a0614', 3)).setOrigin(0, 0.5);
+      const t = this.add.text(-W0 / 2 + 46, 0, 'オプション', TB(16, '#fff8f0', '#0a0614', 3)).setOrigin(0, 0.5);
       const dot = this.add.circle(W0 / 2 - 4, -H0 / 2 + 4, 7, 0xff4a4a).setStrokeStyle(2, 0xffffff).setVisible(false); // チャットが来た印
       c.add([g, t, dot]);
       this.optDraw = open => {
@@ -861,58 +864,75 @@
       c.on('pointerdown', () => { Sfx.play('click'); this.toggleOptions(); });
       this.optBtn = c; this.optDot = dot; this.optW = W0; this.optH = H0; this.optPanel = null;
     }
+    // ⚙オプション → 押すと、その場で横に [◀][退出][音][チャット][カード自動] が並ぶ。◀ でオプションだけに戻る
     toggleOptions(open) {
       if (open === undefined) open = !this.optPanel;
       if (this.optPanel) { this.optPanel.forEach(o => o.destroy()); this.optPanel = null; }
-      this.optDraw(open);
+      this.optBtn.setVisible(!open);
+      this.optRow = null;
       if (!open) return;
       if (this.autoPanel) this.toggleAutoPanel();
       this.optDot.setVisible(false);
-      const L = this.L, s = L.phone ? 1.08 : L.tablet ? 1.2 : L.compact ? 0.9 : 1;
+      const L = this.L, s = this.optBtn.scaleX || 1;
       const volWord = v => (v >= 1 ? '大きい' : v > 0 ? '小さい' : '消音');
       const autoCol = () => (this.autoCard ? AUTO_COL[this.autoPri] || 0x3cb85a : 0x8a8a96);
       const autoWord = () => (this.autoCard ? AUTO_MODES.find(m => m.t === this.autoPri).s.replace(/^\S+\s/, '') : 'OFF');
       const later = fn => () => this.time.delayedCall(0, fn); // 押したボタンを消すのは、押した処理が終わってから
-      const tiles = [
+      const items = [
+        { arrow: true, fn: later(() => this.toggleOptions(false)) },
         { title: '退出', sub: 'ロビーへ', col: 0xff7a6a, icon: (g, z) => Ico.door(g, 0, 0, z), fn: later(() => this.exit()) },
         { title: '音', sub: volWord(Bgm.vol), col: 0x6ab6ff, icon: (g, z) => Ico.speaker(g, 0, 0, z, Bgm.vol),
           fn: ref => { Bgm.toggle(); ref.sub.setText(volWord(Bgm.vol)); ref.ig.clear(); Ico.speaker(ref.ig, 0, 0, ref.z, Bgm.vol); } },
-        this.chatAvail ? { title: 'チャット', sub: 'みんなと話す', col: 0x6ae0a0, icon: (g, z) => Ico.bubble(g, 0, 0, z), fn: later(() => { this.toggleOptions(false); this.openChat(); }) } : null,
-        { title: 'カード自動', sub: autoWord(), col: autoCol(), icon: (g, z) => Ico.cards(g, 0, 0, z, this.autoCard, autoCol()), fn: later(() => { this.toggleOptions(false); this.toggleAutoPanel(); }) },
+        this.chatAvail ? { title: 'チャット', sub: '話す', col: 0x6ae0a0, icon: (g, z) => Ico.bubble(g, 0, 0, z), fn: later(() => this.openChat()) } : null,
+        { title: 'カード自動', sub: autoWord(), col: autoCol(), icon: (g, z) => Ico.cards(g, 0, 0, z, this.autoCard, autoCol()), fn: later(() => this.toggleAutoPanel()) },
       ].filter(Boolean);
-      const tw = Math.round(112 * s), th = Math.round(108 * s), gap = Math.round(8 * s), pad = Math.round(10 * s);
-      const cols = tiles.length * (tw + gap) + pad * 2 > L.w - 16 ? 2 : tiles.length;
-      const rows = Math.ceil(tiles.length / cols);
-      const pw = cols * tw + (cols - 1) * gap + pad * 2, ph = rows * th + (rows - 1) * gap + pad * 2;
+      const bh = this.optH * s, gap = 6 * s, aw = 44 * s, tw = 104 * s;
       const ob = this.optBtn.getBounds();
-      const px = Phaser.Math.Clamp(ob.x, 8, L.w - pw - 8);
-      const py = L.portrait ? ob.y - ph - 8 : Math.min(ob.bottom + 8, L.h - ph - 8);
+      const x0 = ob.x, y = ob.centerY;
+      // 右がわ（スキルのボタン）にぶつかるときは、2段にする
+      const maxX = (this.helpPos ? this.helpPos.x - this.helpPos.r : L.w) - 10;
+      let x = x0, row = 0;
       const objs = [];
-      const shield = this.add.zone(0, 0, L.w, L.h).setOrigin(0).setInteractive().setDepth(61); // 外をさわったら閉じる
-      shield.on('pointerdown', later(() => this.toggleOptions(false)));
-      objs.push(shield, UI.nightFrame(this, px, py, pw, ph, { alpha: 0.92 }).setDepth(62));
-      tiles.forEach((tl, k) => {
-        const cx = px + pad + (k % cols) * (tw + gap) + tw / 2, cy = py + pad + Math.floor(k / cols) * (th + gap) + th / 2;
-        const c = this.add.container(cx, cy).setDepth(63);
+      items.forEach(it => {
+        const w = it.arrow ? aw : tw;
+        if (!it.arrow && x + w > maxX && x > x0 + aw + gap) { row++; x = x0 + aw + gap; }
+        const cx = x + w / 2, cy = y + row * (bh + gap);
+        const c = this.add.container(cx, cy).setDepth(9);
         const g = this.add.graphics();
+        const col = it.arrow ? 0xffe7a0 : it.col;
         const bg = hl => {
           g.clear();
-          g.fillStyle(hl ? 0x2c2250 : 0x161028, 0.96); g.fillRoundedRect(-tw / 2, -th / 2, tw, th, 12);
-          g.lineStyle(3, tl.col, 1); g.strokeRoundedRect(-tw / 2, -th / 2, tw, th, 12);
+          g.fillStyle(hl ? 0x2c2250 : 0x0c0818, 0.85); g.fillRoundedRect(-w / 2, -bh / 2, w, bh, 12 * s);
+          g.lineStyle(2.5 * s, col, 1); g.strokeRoundedRect(-w / 2, -bh / 2, w, bh, 12 * s);
         };
         bg(false);
-        const z = th * 0.42;
-        const ig = this.add.graphics().setPosition(0, -th * 0.17);
-        tl.icon(ig, z);
-        const t1 = this.add.text(0, th * 0.16, tl.title, TB(Math.round(17 * s), '#ffffff', '#0a0614', 3)).setOrigin(0.5);
-        const sub = this.add.text(0, th * 0.35, tl.sub, TR(Math.round(13 * s), hex(tl.col), '#0a0614', 3)).setOrigin(0.5);
-        c.add([g, ig, t1, sub]);
-        c.setSize(tw, th).setInteractive({ useHandCursor: true });
+        c.add(g);
+        const ref = {};
+        if (it.arrow) {
+          // ◀（もどる）
+          g.fillStyle(0xffe7a0, 1);
+          g.fillTriangle(-9 * s, 0, 7 * s, -11 * s, 7 * s, 11 * s);
+        } else {
+          const z = bh * 0.62;
+          const ig = this.add.graphics().setPosition(-w / 2 + 6 * s + z / 2, 0);
+          it.icon(ig, z);
+          const tx = -w / 2 + 12 * s + z;
+          const t1 = this.add.text(tx, -bh * 0.17, it.title, TB(Math.round(13.5 * s), '#ffffff', '#0a0614', 3)).setOrigin(0, 0.5);
+          const sub = this.add.text(tx, bh * 0.22, it.sub, TR(Math.round(11.5 * s), hex(it.col), '#0a0614', 3)).setOrigin(0, 0.5);
+          if (t1.width > w - (tx + w / 2) - 4) t1.setScale((w - (tx + w / 2) - 4) / t1.width);
+          if (sub.width > w - (tx + w / 2) - 4) sub.setScale((w - (tx + w / 2) - 4) / sub.width);
+          c.add([ig, t1, sub]);
+          Object.assign(ref, { sub, ig, z });
+        }
+        c.setSize(w, bh).setInteractive({ useHandCursor: true });
         c.on('pointerover', () => bg(true)); c.on('pointerout', () => bg(false));
-        c.on('pointerdown', () => { Sfx.play('click'); tl.fn({ sub, ig, z }); });
+        c.on('pointerdown', () => { Sfx.play('click'); it.fn(ref); });
         objs.push(c);
+        x += w + gap;
       });
       this.optPanel = objs;
+      const bs = objs.map(o => o.getBounds());
+      this.optRow = { right: Math.max(...bs.map(b => b.right)), bottom: Math.max(...bs.map(b => b.bottom)) };
     }
 
     // ---------- 遊び方（実際の画面の上で、指さしながら10秒くらい） ----------
@@ -927,7 +947,7 @@
         { x: dp.cx, y: dp.cy, r: dp.R + 8, text: touch ? 'おしているあいだダッシュ！ 輪はスタミナ' : 'Shift／Space でダッシュ！ 輪はスタミナ' },
       ];
       if (sb) steps.push({ x: sb.cx, y: sb.cy, r: sb.r + 8, text: touch ? 'タップで、キャラとスキルの説明' : 'マウスを乗せると、キャラとスキルの説明' });
-      steps.push({ x: ab.centerX, y: ab.centerY, r: Math.max(ab.width, ab.height) / 2 + 6, text: 'メニュー：退出・音・チャット・カードの自動えらび' });
+      steps.push({ x: ab.centerX, y: ab.centerY, r: Math.max(ab.width, ab.height) / 2 + 6, text: 'オプション：退出・音・チャット・カードの自動えらび' });
       const D = 200, objs = [];
       const dim = this.add.graphics().setDepth(D);
       const ring = this.add.graphics().setDepth(D + 1);
