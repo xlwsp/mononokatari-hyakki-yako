@@ -15,6 +15,68 @@
   ];
   // 自動選択の一覧で使う色（カードの色と同じ）
   const AUTO_COL = { '': 0x8a6aff, ATTACK: 0xe8505a, SKILL: 0xf08a20, GUARD: 0x3cb85a, SUPPORT: 0x3a8ae8, POWER: 0x9a5ae8 };
+  // メニューのイラスト（図形で描く。x,y はまん中、z は大きさ）
+  const Ico = {
+    gear(g, x, y, r, col) {
+      const pts = [], n = 8;
+      for (let i = 0; i < n * 4; i++) {
+        const a = (i + 0.5) / (n * 4) * Math.PI * 2, out = i % 4 === 1 || i % 4 === 2;
+        pts.push({ x: x + Math.cos(a) * (out ? r : r * 0.72), y: y + Math.sin(a) * (out ? r : r * 0.72) });
+      }
+      g.fillStyle(col, 1); g.fillPoints(pts, true);
+      g.fillStyle(0x0c0818, 1); g.fillCircle(x, y, r * 0.3);
+    },
+    door(g, x, y, z) {
+      const w = z * 0.5, h = z * 0.8, l = x - w / 2 - z * 0.1, t = y - h / 2;
+      g.fillStyle(0x3a2414, 1); g.fillRoundedRect(l - 3, t - 3, w + 6, h + 3, { tl: 7, tr: 7, bl: 0, br: 0 });
+      g.fillStyle(0xb47a3e, 1); g.fillRoundedRect(l, t, w, h, { tl: 6, tr: 6, bl: 0, br: 0 });
+      g.lineStyle(2, 0x6a4020, 1); g.strokeRect(l + 4, t + 6, w - 8, h * 0.34); g.strokeRect(l + 4, t + 10 + h * 0.36, w - 8, h * 0.34);
+      g.fillStyle(0xffd060, 1); g.fillCircle(l + w - 6, y + 2, 2.6);
+      // 外に出る矢印
+      const ax = l + w + z * 0.08, ay = y;
+      g.fillStyle(0xff8a7a, 1); g.fillRect(ax, ay - z * 0.06, z * 0.2, z * 0.12);
+      g.fillTriangle(ax + z * 0.18, ay - z * 0.15, ax + z * 0.18, ay + z * 0.15, ax + z * 0.36, ay);
+    },
+    speaker(g, x, y, z, vol) {
+      const l = x - z * 0.4;
+      g.fillStyle(0xeae2ff, 1);
+      g.fillRect(l, y - z * 0.13, z * 0.17, z * 0.26);
+      g.fillPoints([{ x: l + z * 0.17, y: y - z * 0.13 }, { x: l + z * 0.42, y: y - z * 0.34 }, { x: l + z * 0.42, y: y + z * 0.34 }, { x: l + z * 0.17, y: y + z * 0.13 }], true);
+      const waves = vol >= 1 ? 3 : vol > 0 ? 1 : 0;
+      g.lineStyle(z * 0.07, 0x9fe8ff, 1);
+      for (let k = 0; k < waves; k++) { g.beginPath(); g.arc(l + z * 0.45, y, z * (0.14 + 0.12 * k), -0.85, 0.85); g.strokePath(); }
+      if (!waves) {
+        g.lineStyle(z * 0.08, 0xff6a5a, 1);
+        g.lineBetween(l + z * 0.55, y - z * 0.15, l + z * 0.85, y + z * 0.15); g.lineBetween(l + z * 0.55, y + z * 0.15, l + z * 0.85, y - z * 0.15);
+      }
+    },
+    bubble(g, x, y, z) {
+      g.fillStyle(0xffffff, 1);
+      g.fillRoundedRect(x - z * 0.44, y - z * 0.32, z * 0.88, z * 0.52, z * 0.14);
+      g.fillTriangle(x - z * 0.22, y + z * 0.16, x - z * 0.02, y + z * 0.16, x - z * 0.3, y + z * 0.38);
+      g.fillStyle(0x4a7ae8, 1);
+      [-0.2, 0, 0.2].forEach(d => g.fillCircle(x + z * d, y - z * 0.06, z * 0.06));
+    },
+    cards(g, x, y, z, on, col) {
+      const cw = z * 0.4, ch = z * 0.56;
+      g.fillStyle(0xffffff, 1); g.fillRoundedRect(x - z * 0.36 - 2, y - z * 0.32 - 2, cw + 4, ch + 4, 6);
+      g.fillStyle(0x3a8ae8, 1); g.fillRoundedRect(x - z * 0.36, y - z * 0.32, cw, ch, 5);
+      g.fillStyle(0xffffff, 1); g.fillRoundedRect(x - z * 0.12 - 2, y - z * 0.24 - 2, cw + 4, ch + 4, 6);
+      g.fillStyle(col, 1); g.fillRoundedRect(x - z * 0.12, y - z * 0.24, cw, ch, 5);
+      // 星
+      const sx = x - z * 0.12 + cw / 2, sy = y - z * 0.24 + ch / 2, pts = [];
+      for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? z * 0.06 : z * 0.14; pts.push({ x: sx + Math.cos(a) * r, y: sy + Math.sin(a) * r }); }
+      g.fillStyle(0xffffff, 0.95); g.fillPoints(pts, true);
+      // 自動の印（ON＝緑のチェック、OFF＝灰色）
+      const bx = x + z * 0.32, by = y + z * 0.26;
+      g.fillStyle(on ? 0x3cb85a : 0x6a6a78, 1); g.fillCircle(bx, by, z * 0.16);
+      g.lineStyle(2, 0xffffff, 1); g.strokeCircle(bx, by, z * 0.16);
+      g.lineStyle(z * 0.06, 0xffffff, 1);
+      if (on) { g.lineBetween(bx - z * 0.08, by, bx - z * 0.02, by + z * 0.07); g.lineBetween(bx - z * 0.02, by + z * 0.07, bx + z * 0.09, by - z * 0.07); }
+      else g.lineBetween(bx - z * 0.08, by, bx + z * 0.08, by);
+    },
+  };
+  const hex = c => '#' + c.toString(16).padStart(6, '0');
   // レベルアップカードの透け具合（えらんでいるカードは少し濃く）
   const CARD_A = 0.5, CARD_A_SEL = 0.5;
   const UP_SHORT = { dmg: '攻撃', rate: '連射', extra: '弾数', pierce: '貫通', skillPow: '技威力', skillCd: '技連発', area: '技範囲', hp: 'HP', regen: '回復', magnet: '吸引', bump: '体当り', trait: '覚醒' };
@@ -92,7 +154,7 @@
 
       // レベルアップカード
       this.cards = null; this.cardSeq = -1; this.chosen = -1;
-      this.autoT = null; this.info = null; this.cardsHoldUntil = 0; this.skI = null; this.skBtn = null; this.tut = null; this.helpBtn = null; // 前のプレイの残り（消えたタイマー・表示）を持ちこまない
+      this.autoT = null; this.info = null; this.cardsHoldUntil = 0; this.skI = null; this.skBtn = null; this.tut = null; this.helpBtn = null; this.optPanel = null; this.autoPanel = null; // 前のプレイの残り（消えたタイマー・表示）を持ちこまない
       this.input.keyboard.on('keydown', e => {
         if (!this.cards || e.repeat) return;
         const i = ['1', '2', '3'].indexOf(e.key);
@@ -135,6 +197,7 @@
       this.bbName = this.add.text(0, 0, '大妖 オオマガツ　Lv200', TB(16, '#e8d0ff', '#1a0a2a', 4)).setOrigin(0.5, 1).setDepth(4).setVisible(false);
       this.bbHint = this.add.text(0, 0, '', TO(12, '#e8d0ff', '#1a0a2a', 3)).setOrigin(0.5, 0).setDepth(4).setVisible(false);
       this.setupChat();
+      this.setupOptions();
       this.setupFeed();
       this.setupDash();
       this.setupItems();
@@ -193,8 +256,8 @@
       const list = [{ i: -1, s: '⏹ 自動OFF', col: 0x8a8a96 }].concat(AUTO_MODES.map((m, i) => ({ i, s: m.s, col: AUTO_COL[m.t] })));
       const bw = Math.round(150 * s), bh = Math.round(36 * s), gap = 6;
       const pw = bw + 16, ph = list.length * (bh + gap) + gap + 26;
-      const ab = this.autoBtn;
-      const px = Phaser.Math.Clamp(ab.x - pw / 2, 8, L.w - pw - 8), py = Phaser.Math.Clamp(ab.y + 22 * ab.scaleY, 8, L.h - ph - 8);
+      const ob = this.optBtn.getBounds();
+      const px = Phaser.Math.Clamp(ob.x, 8, L.w - pw - 8), py = Phaser.Math.Clamp(ob.bottom + 8, 8, L.h - ph - 8);
       const cur = this.autoCard ? AUTO_MODES.findIndex(m => m.t === this.autoPri) : -1;
       const objs = [UI.nightFrame(this, px, py, pw, ph, { alpha: 0.88 }).setDepth(60)];
       objs.push(this.add.text(px + pw / 2, py + 7, '優先するカードの色', TR(12 * s, '#d8ccf0', '#0a0614', 3)).setOrigin(0.5, 0).setDepth(61));
@@ -431,8 +494,8 @@
         setTimeout(() => d.remove(), 16200);
       });
       add(ss.chat.slice(-5));
-      this.chatBtn.setVisible(!!ss.chatOn);
-      ss.onSay = rows => { this.chatBtn.setVisible(true); add(rows); if (rows.length === 1 && rows[0].id !== this.gs.myId && window.Sfx) Sfx.play('click'); };
+      this.chatAvail = !!ss.chatOn;
+      ss.onSay = rows => { this.chatAvail = true; if (!this.optPanel && this.optDot && rows.some(r => r.id !== this.gs.myId)) this.optDot.setVisible(true); add(rows); if (rows.length === 1 && rows[0].id !== this.gs.myId && window.Sfx) Sfx.play('click'); };
       this.events.once('shutdown', () => {
         ss.onSay = null; window.removeEventListener('keydown', onKey);
         if (kb) kb.enabled = true;
@@ -458,8 +521,6 @@
         this.cpText.setPosition(L.cx, 82).setFontSize(18);
         this.subText.setPosition(L.cx, 106);
         this.protText.setPosition(L.cx, 124);
-        this.exitBtn.setPosition(48, h - 28).setScale(0.8);
-        this.bgmBtn.setPosition(56, h - 64).setScale(0.8);
       } else if (phone) {
         L.mm = 112;
         L.mmX = w - 12 - L.mm; L.mmY = h - 12 - L.mm;
@@ -481,22 +542,16 @@
         this.subText.setPosition(w / 2, (compact ? 90 : 12) + 30);
         this.protText.setPosition(w / 2, (compact ? 90 : 12) + 48);
       }
-      // HPの下に1列：退出・音・チャット・自動（すき間をそろえて、左から順に）
+      // HPの下に「⚙ メニュー」ボタンを1つだけ（押すと 退出・音・チャット・カード自動 が出る）
       // スマホは指で押しやすいように大きめ、せまいパソコンの画面は少し小さめ
-      const bs = phone ? 1.08 : L.tablet ? 1.2 : compact ? 0.85 : 1, gap = 8 * bs;
-      const by = L.hud.y + L.hud.h + 8 + 20 * bs;
-      this.rowBottom = by + 20 * bs;
-      if (!portrait) {
-        let x = L.hud.x;
-        [[this.exitBtn, 92], [this.bgmBtn, 112], [this.chatBtn, 112], [this.autoBtn, 128]].forEach(([b, bw]) => {
-          if (!b) return;
-          b.setPosition(x + bw * bs / 2, by).setScale(bs);
-          x += bw * bs + gap;
-        });
-      }
-      if (portrait) this.autoBtn.setPosition(60, h - 136).setScale(0.8);
-      if (this.chatBtn) {
-        if (portrait) this.chatBtn.setPosition(56, h - 100).setScale(0.8);
+      const bs = phone ? 1.08 : L.tablet ? 1.2 : compact ? 0.9 : 1;
+      const obw = this.optW * bs, obh = this.optH * bs;
+      if (portrait) this.optBtn.setPosition(12 + obw / 2, h - 12 - obh / 2).setScale(bs);
+      else this.optBtn.setPosition(L.hud.x + obw / 2, L.hud.y + L.hud.h + 8 + obh / 2).setScale(bs);
+      this.rowBottom = portrait ? L.hud.y + L.hud.h : L.hud.y + L.hud.h + 8 + obh;
+      if (this.optPanel) this.toggleOptions(false);
+      if (this.autoPanel) this.toggleAutoPanel();
+      if (this.chatBox) {
         this.chatBox.style.top = (portrait ? 150 : this.rowBottom + 6) + 'px';
         this.chatBox.style.maxWidth = Math.min(340, w - 150) + 'px';
       }
@@ -737,7 +792,7 @@
       if (L.portrait) return { cx: L.cx, y: y0, w: Math.min(420, L.w - 150) };
       // 左：HPの枠と、その下のボタンの段（退出・♪・チャット・自動）の右はし
       let left = L.hud.x + L.hud.w;
-      const btns = [this.exitBtn, this.bgmBtn, this.chatBtn, this.autoBtn].filter(b => b && b.visible);
+      const btns = [this.optBtn].filter(b => b && b.visible);
       const rowBot = Math.max(...btns.map(b => b.getBounds().bottom), L.hud.y + L.hud.h);
       btns.forEach(b => { left = Math.max(left, b.getBounds().right); });
       const right = L.lb.x - (this.skBtn ? this.skBtn.r * 2 + 20 : 0);
@@ -785,11 +840,86 @@
       if (this.infoTimer) this.infoTimer.remove();
       this.infoTimer = this.time.delayedCall(B ? 6000 : 2600, () => { if (this.info === mine) this.closeInfo(); });
     }
+    // ---------- メニュー（⚙）：退出・音・チャット・カード自動 を1つのボタンにまとめる ----------
+    setupOptions() {
+      // 前の4つのボタンは使わない（中の処理だけ使う）
+      [this.exitBtn, this.bgmBtn, this.chatBtn, this.autoBtn].forEach(b => b && b.setVisible(false).setPosition(-500, -500));
+      const W0 = 128, H0 = 44;
+      const c = this.add.container(0, 0).setDepth(8);
+      const g = this.add.graphics();
+      const t = this.add.text(-W0 / 2 + 46, 0, 'メニュー', TB(17, '#fff8f0', '#0a0614', 3)).setOrigin(0, 0.5);
+      const dot = this.add.circle(W0 / 2 - 4, -H0 / 2 + 4, 7, 0xff4a4a).setStrokeStyle(2, 0xffffff).setVisible(false); // チャットが来た印
+      c.add([g, t, dot]);
+      this.optDraw = open => {
+        g.clear();
+        g.fillStyle(open ? 0x3a2a64 : 0x0c0818, 0.82); g.fillRoundedRect(-W0 / 2, -H0 / 2, W0, H0, 12);
+        g.lineStyle(2.5, open ? 0xffe7a0 : 0xffffff, 0.95); g.strokeRoundedRect(-W0 / 2, -H0 / 2, W0, H0, 12);
+        Ico.gear(g, -W0 / 2 + 24, 0, 14, 0xffe7a0);
+      };
+      this.optDraw(false);
+      c.setSize(W0, H0).setInteractive({ useHandCursor: true });
+      c.on('pointerdown', () => { Sfx.play('click'); this.toggleOptions(); });
+      this.optBtn = c; this.optDot = dot; this.optW = W0; this.optH = H0; this.optPanel = null;
+    }
+    toggleOptions(open) {
+      if (open === undefined) open = !this.optPanel;
+      if (this.optPanel) { this.optPanel.forEach(o => o.destroy()); this.optPanel = null; }
+      this.optDraw(open);
+      if (!open) return;
+      if (this.autoPanel) this.toggleAutoPanel();
+      this.optDot.setVisible(false);
+      const L = this.L, s = L.phone ? 1.08 : L.tablet ? 1.2 : L.compact ? 0.9 : 1;
+      const volWord = v => (v >= 1 ? '大きい' : v > 0 ? '小さい' : '消音');
+      const autoCol = () => (this.autoCard ? AUTO_COL[this.autoPri] || 0x3cb85a : 0x8a8a96);
+      const autoWord = () => (this.autoCard ? AUTO_MODES.find(m => m.t === this.autoPri).s.replace(/^\S+\s/, '') : 'OFF');
+      const later = fn => () => this.time.delayedCall(0, fn); // 押したボタンを消すのは、押した処理が終わってから
+      const tiles = [
+        { title: '退出', sub: 'ロビーへ', col: 0xff7a6a, icon: (g, z) => Ico.door(g, 0, 0, z), fn: later(() => this.exit()) },
+        { title: '音', sub: volWord(Bgm.vol), col: 0x6ab6ff, icon: (g, z) => Ico.speaker(g, 0, 0, z, Bgm.vol),
+          fn: ref => { Bgm.toggle(); ref.sub.setText(volWord(Bgm.vol)); ref.ig.clear(); Ico.speaker(ref.ig, 0, 0, ref.z, Bgm.vol); } },
+        this.chatAvail ? { title: 'チャット', sub: 'みんなと話す', col: 0x6ae0a0, icon: (g, z) => Ico.bubble(g, 0, 0, z), fn: later(() => { this.toggleOptions(false); this.openChat(); }) } : null,
+        { title: 'カード自動', sub: autoWord(), col: autoCol(), icon: (g, z) => Ico.cards(g, 0, 0, z, this.autoCard, autoCol()), fn: later(() => { this.toggleOptions(false); this.toggleAutoPanel(); }) },
+      ].filter(Boolean);
+      const tw = Math.round(112 * s), th = Math.round(108 * s), gap = Math.round(8 * s), pad = Math.round(10 * s);
+      const cols = tiles.length * (tw + gap) + pad * 2 > L.w - 16 ? 2 : tiles.length;
+      const rows = Math.ceil(tiles.length / cols);
+      const pw = cols * tw + (cols - 1) * gap + pad * 2, ph = rows * th + (rows - 1) * gap + pad * 2;
+      const ob = this.optBtn.getBounds();
+      const px = Phaser.Math.Clamp(ob.x, 8, L.w - pw - 8);
+      const py = L.portrait ? ob.y - ph - 8 : Math.min(ob.bottom + 8, L.h - ph - 8);
+      const objs = [];
+      const shield = this.add.zone(0, 0, L.w, L.h).setOrigin(0).setInteractive().setDepth(61); // 外をさわったら閉じる
+      shield.on('pointerdown', later(() => this.toggleOptions(false)));
+      objs.push(shield, UI.nightFrame(this, px, py, pw, ph, { alpha: 0.92 }).setDepth(62));
+      tiles.forEach((tl, k) => {
+        const cx = px + pad + (k % cols) * (tw + gap) + tw / 2, cy = py + pad + Math.floor(k / cols) * (th + gap) + th / 2;
+        const c = this.add.container(cx, cy).setDepth(63);
+        const g = this.add.graphics();
+        const bg = hl => {
+          g.clear();
+          g.fillStyle(hl ? 0x2c2250 : 0x161028, 0.96); g.fillRoundedRect(-tw / 2, -th / 2, tw, th, 12);
+          g.lineStyle(3, tl.col, 1); g.strokeRoundedRect(-tw / 2, -th / 2, tw, th, 12);
+        };
+        bg(false);
+        const z = th * 0.42;
+        const ig = this.add.graphics().setPosition(0, -th * 0.17);
+        tl.icon(ig, z);
+        const t1 = this.add.text(0, th * 0.16, tl.title, TB(Math.round(17 * s), '#ffffff', '#0a0614', 3)).setOrigin(0.5);
+        const sub = this.add.text(0, th * 0.35, tl.sub, TR(Math.round(13 * s), hex(tl.col), '#0a0614', 3)).setOrigin(0.5);
+        c.add([g, ig, t1, sub]);
+        c.setSize(tw, th).setInteractive({ useHandCursor: true });
+        c.on('pointerover', () => bg(true)); c.on('pointerout', () => bg(false));
+        c.on('pointerdown', () => { Sfx.play('click'); tl.fn({ sub, ig, z }); });
+        objs.push(c);
+      });
+      this.optPanel = objs;
+    }
+
     // ---------- 遊び方（実際の画面の上で、指さしながら10秒くらい） ----------
     startTutorial() {
       if (this.tut || !this.L || !this.dashPos) return;
       const L = this.L, touch = L.touch || L.phone || L.portrait;
-      const dp = this.dashPos, sb = this.skBtn, ab = this.autoBtn.getBounds();
+      const dp = this.dashPos, sb = this.skBtn, ab = this.optBtn.getBounds();
       const steps = [
         { x: L.w * (touch ? 0.3 : 0.5), y: L.h * 0.62, r: 0, drag: true,
           text: touch ? '画面のどこでも、指でドラッグすると移動！' : 'WASD／矢印キーで移動！（マウスでドラッグでもOK）' },
@@ -797,7 +927,7 @@
         { x: dp.cx, y: dp.cy, r: dp.R + 8, text: touch ? 'おしているあいだダッシュ！ 輪はスタミナ' : 'Shift／Space でダッシュ！ 輪はスタミナ' },
       ];
       if (sb) steps.push({ x: sb.cx, y: sb.cy, r: sb.r + 8, text: touch ? 'タップで、キャラとスキルの説明' : 'マウスを乗せると、キャラとスキルの説明' });
-      steps.push({ x: ab.centerX, y: ab.centerY, r: Math.max(ab.width, ab.height) / 2 + 6, text: 'レベルアップのカードを、自動でえらべる' });
+      steps.push({ x: ab.centerX, y: ab.centerY, r: Math.max(ab.width, ab.height) / 2 + 6, text: 'メニュー：退出・音・チャット・カードの自動えらび' });
       const D = 200, objs = [];
       const dim = this.add.graphics().setDepth(D);
       const ring = this.add.graphics().setDepth(D + 1);
