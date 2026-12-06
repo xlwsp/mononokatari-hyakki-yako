@@ -15,6 +15,7 @@ if ! pgrep -f "server.py $PORT" >/dev/null 2>&1; then
   echo "📦 GitHub に公開しています…"
   bash publish_github.sh || { echo "公開に失敗しました"; exit 1; }
   echo "✅ 公開しました。サーバー（デスクトップ）が1分ほどで気づいて、メンテナンスしながら自動で更新します"
+  bash tools/sync_portal.sh   # ゲームコレクション（mononokatari.com）にも同じ版を出す
   exit 0
 fi
 
@@ -53,3 +54,4 @@ sleep 1
 
 rm -f tools/maintenance
 echo "✅ 更新完了！ メンテナンスを終了しました（遊んでいる人の画面は自動で最新版になります）"
+bash tools/sync_portal.sh   # ゲームコレクション（mononokatari.com）にも同じ版を出す

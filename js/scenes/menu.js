@@ -930,10 +930,11 @@
       keyNav(this, [b1, b2], { delay: 600 });
     }
     respawn() {
-      if (this.routeBox) return;
+      if (this.routeBox || this.adWait) return;
       window.__lastRoute = null;
-      this.d.session.respawn(this.sp);
-      this.scene.stop();
+      const go = () => { this.adWait = false; this.d.session.respawn(this.sp); this.scene.stop(); };
+      // ゲームコレクション（mononokatari.com）の広告：やられて止まっている今だけ広告をはさむ。ふつうに開いたときは すぐ再出撃
+      if (window.PortalAds) { this.adWait = true; window.PortalAds.breakThen('next', 'hyakki-respawn', go); } else go();
     }
     toTitle() {
       if (this.routeBox) return;

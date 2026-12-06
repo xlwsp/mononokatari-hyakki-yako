@@ -75,11 +75,17 @@
   // つなぎ先のサーバーを決める。
   // GitHub Pages（〇〇.github.io）から開いたときは、リポジトリの server.json に書かれた今のサーバーへつなぐ
   async function serverUrl() {
-    if (!/\.github\.io$/.test(location.hostname)) {
+    // このPC・同じWi-Fi・サーバーの公開URL（Cloudflare）・Render から開いたときは、そのサーバーにそのままつなぐ
+    const h = location.hostname;
+    if (location.protocol === 'file:' || /^(localhost|127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h) || /\.(trycloudflare\.com|onrender\.com)$/.test(h)) {
       return (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws';
     }
-    const owner = location.hostname.split('.')[0];
-    const repo = location.pathname.split('/').filter(Boolean)[0] || (owner + '.github.io');
+    // GitHub Pages・ゲームコレクション（mononokatari.com）などから開いたときは、GitHub の server.json に書かれた今のサーバーへ
+    let owner = 'xlwsp', repo = 'mononokatari-hyakki-yako';
+    if (/\.github\.io$/.test(h)) {
+      owner = h.split('.')[0];
+      repo = location.pathname.split('/').filter(Boolean)[0] || (owner + '.github.io');
+    }
     // GitHub の API から読む（いつも最新）。server ブランチに置いてある。
     // API は同じネット回線から1時間に60回までなので、断られたら raw（回数制限なし・最大5分前の内容）から読む
     let info = null;
