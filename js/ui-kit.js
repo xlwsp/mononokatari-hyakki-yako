@@ -290,20 +290,63 @@
   function lockOrient(o) {
     try { if (screen.orientation && screen.orientation.lock) screen.orientation.lock(o).catch(() => {}); } catch (e) { /* noop */ }
   }
-  // スマホ：全画面にして向きを固定（メニューは縦、プレイ中は横）
-  function mobileEnter(orient) {
-    if (!isMobile()) return;
-    const o = orient || 'landscape';
+  // ---------- 全画面 ----------
+  // スマホ・タブレットは、左上の ✕ を押したときだけ全画面をやめる。
+  // 画面のはしから指を動かすと、端末の「戻る」操作で全画面が解除されてしまうことがあるので、
+  // そのときは次に画面にさわった瞬間に自動で全画面に戻す（パソコンは Esc でだけ解除される）
+  const isTouch = () => !!(window.matchMedia && matchMedia('(pointer: coarse)').matches);
+  const FS = { want: false, orient: 'landscape', hist: false };
+  const canFs = () => !!document.documentElement.requestFullscreen;
+  function enterFs() {
     try {
-      const el = document.documentElement;
-      const p = !document.fullscreenElement && el.requestFullscreen ? el.requestFullscreen({ navigationUI: 'hide' }) : null;
-      if (p && p.then) p.then(() => lockOrient(o)).catch(() => {}); else lockOrient(o);
+      const p = document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+      if (p && p.then) p.then(() => lockOrient(FS.orient)).catch(() => {});
     } catch (e) { /* noop */ }
   }
+  // 「戻る」の操作でページから出てしまわないように（✕ を押したあとは、ふつうに戻れる）
+  function keepHistory() {
+    if (FS.hist) return;
+    FS.hist = true;
+    try {
+      history.pushState({ game: 1 }, '');
+      window.addEventListener('popstate', () => { if (FS.want) { try { history.pushState({ game: 1 }, ''); } catch (e) { /* noop */ } } });
+    } catch (e) { /* noop */ }
+  }
+  function mobileEnter(orient) {
+    if (!isTouch()) return;
+    FS.orient = orient || 'landscape';
+    FS.want = true;
+    keepHistory();
+    if (!document.fullscreenElement && canFs()) enterFs(); else lockOrient(FS.orient);
+  }
+  const reFs = () => { if (FS.want && !document.fullscreenElement && canFs() && isTouch()) enterFs(); };
+  window.addEventListener('touchend', reFs, true);
+  window.addEventListener('click', reFs, true);
+  // 左上の ✕（全画面のときだけ出る）
+  function fsButton() {
+    let b = document.getElementById('fsExit');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'fsExit';
+      b.textContent = '✕';
+      b.style.cssText = 'position:absolute;left:6px;top:6px;width:34px;height:34px;border-radius:50%;display:none;align-items:center;justify-content:center;'
+        + 'background:rgba(12,8,24,.72);border:2px solid rgba(255,255,255,.85);color:#fff;font:900 18px sans-serif;z-index:60;cursor:pointer;user-select:none;-webkit-user-select:none;';
+      b.addEventListener('pointerdown', e => {
+        e.preventDefault(); e.stopPropagation();
+        FS.want = false;
+        try { if (document.fullscreenElement) document.exitFullscreen(); } catch (er) { /* noop */ }
+      });
+      ['touchstart', 'touchend', 'mousedown', 'click'].forEach(t => b.addEventListener(t, e => e.stopPropagation()));
+      domRoot().appendChild(b);
+    }
+    b.style.display = document.fullscreenElement && isTouch() ? 'flex' : 'none';
+  }
+  document.addEventListener('fullscreenchange', () => { fsButton(); setTimeout(applyViewport, 100); });
+  const isFull = () => !!document.fullscreenElement && isTouch();
   // プレイ中かどうか（スマホはプレイ中だけ横画面）
   function setPlaying(on) {
     document.body.classList.toggle('playing', !!on);
   }
 
-  window.UI = { FONT, DISPLAY, BRUSH, C, T, TO, TB, TR, panel, button, nightFrame, frameDraw, cornerGems, keyNav, forestBackdrop, isMobile, mobileEnter, lockOrient, setPlaying, applyViewport, attachViewport, domRoot, VP, pauseInput, guardDom };
+  window.UI = { FONT, DISPLAY, BRUSH, C, T, TO, TB, TR, panel, button, nightFrame, frameDraw, cornerGems, keyNav, forestBackdrop, isMobile, isTouch, isFull, mobileEnter, lockOrient, setPlaying, applyViewport, attachViewport, domRoot, VP, pauseInput, guardDom };
 })();

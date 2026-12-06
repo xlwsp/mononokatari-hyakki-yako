@@ -65,8 +65,9 @@
       this.sk2Txt = this.add.text(0, 0, '進化技', TR(9.5, '#ffd76a', '#10141f', 3)).setOrigin(0.5).setDepth(3).setVisible(false);
       this.skZone = this.add.zone(0, 0, 10, 10).setInteractive({ useHandCursor: true }).setDepth(5);
       // スマホ：右上の丸ボタンをタップで説明を開く／もう一度タップで閉じる。パソコン：マウスを乗せると出る
-      this.skZone.on('pointerdown', () => { if (this.skBtn && this.info) { this.closeInfo(); return; } this.showInfo(); });
-      this.skZone.on('pointerover', () => { if (!this.skBtn) this.showInfo(); });
+      this.skZone.on('pointerdown', () => { if (this.info) { this.closeInfo(); return; } this.showInfo(); });
+      this.skZone.on('pointerover', p => { if (!p.wasTouch && !this.info) this.showInfo(); });
+      this.skZone.on('pointerout', p => { if (!p.wasTouch) this.closeInfo(); });
 
       // 上の段のボタン（指で押しやすい大きさ。表示の倍率は layout で決める）
       const RB = { h: 40, fs: 16 };
@@ -91,7 +92,7 @@
 
       // レベルアップカード
       this.cards = null; this.cardSeq = -1; this.chosen = -1;
-      this.autoT = null; this.info = null; this.cardsHoldUntil = 0; this.skI = null; this.skBtn = null; // 前のプレイの残り（消えたタイマー・表示）を持ちこまない
+      this.autoT = null; this.info = null; this.cardsHoldUntil = 0; this.skI = null; this.skBtn = null; this.tut = null; this.helpBtn = null; // 前のプレイの残り（消えたタイマー・表示）を持ちこまない
       this.input.keyboard.on('keydown', e => {
         if (!this.cards || e.repeat) return;
         const i = ['1', '2', '3'].indexOf(e.key);
@@ -139,10 +140,14 @@
       this.setupItems();
       this.layout();
       // 画面の切り替え中（終わりかけ）に呼ばれても止まらないように
-      this.onResize = () => { if (!this.sys.isActive() || !this.cpText || !this.cpText.active) return; try { this.layout(); if (this.cards) { this.hideCards(); this.cardSeq = -1; } } catch (e) { /* noop */ } };
+      this.onResize = () => { if (!this.sys.isActive() || !this.cpText || !this.cpText.active) return; try { if (this.tut) this.tut.end(); this.layout(); if (this.cards) { this.hideCards(); this.cardSeq = -1; } } catch (e) { /* noop */ } };
       this.scale.on('resize', this.onResize);
       this.events.once('shutdown', () => this.scale.off('resize', this.onResize));
       this.ready = true;
+      // はじめて遊ぶ人には、10秒くらいの遊び方を見せる（右上の ？ でいつでも見られる）
+      let seen = false;
+      try { seen = localStorage.getItem('nakama_tut') === '1'; } catch (e) { /* noop */ }
+      if (!seen) this.time.delayedCall(1500, () => this.startTutorial());
     }
 
     // ---------- 使い捨ての道具（Z / X / C）とエモート（E） ----------
@@ -235,7 +240,7 @@
       g.clear();
       const cn = me.cn || [];
       if (!dp) return;
-      const r = L.phone ? 34 : L.compact ? 22 : 25, step = r * 2 + (L.phone ? 12 : 10);
+      const r = L.phone ? 34 : L.tablet ? 32 : L.compact ? 22 : 25, step = r * 2 + (L.phone || L.tablet ? 12 : 10);
       // 置き場所：スマホ縦は ダッシュの上に縦に、スマホ横はレーダーの上に右から横に、パソコンは ダッシュの左に横に
       const pos = i => (L.portrait ? { x: dp.cx, y: dp.cy - dp.R - 18 - r - i * step }
         : L.phone ? { x: L.w - 12 - r - i * step, y: Math.min(L.mmY, dp.cy - dp.R) - 16 - r }
@@ -270,7 +275,7 @@
       g.lineStyle(2.5, lk ? 0xffc040 : 0xffffff, 0.95); g.strokeCircle(lp.x, lp.y, r);
       if (lk) { g.lineStyle(1.5, 0xffc040, 0.5); g.strokeCircle(lp.x, lp.y, r + 4); }
       this.lockTxt.setPosition(lp.x, lp.y - 4).setFontSize(Math.round(r * 0.8)).setAlpha(me.a ? 1 : 0.4);
-      this.lockSub.setPosition(lp.x, lp.y + r * 0.55).setText((lk ? 'ON' : 'OFF') + (L.compact ? '' : ' Q')).setColor(lk ? '#ffd27a' : '#fff8ea');
+      this.lockSub.setPosition(lp.x, lp.y + r * 0.55).setText((lk ? 'ON' : 'OFF') + (L.compact || L.touch ? '' : ' Q')).setColor(lk ? '#ffd27a' : '#fff8ea');
       this.lockZone.setPosition(lp.x, lp.y).setSize(r * 2 + 6, r * 2 + 6);
       if (this.lockZone.input) this.lockZone.input.hitArea.setTo(0, 0, r * 2 + 6, r * 2 + 6);
       // 透明化の残り時間
@@ -293,7 +298,7 @@
     }
     drawDash(me) {
       const L = this.L, g = this.dashG;
-      const R = L.phone ? 62 : L.compact ? 38 : 44;
+      const R = L.phone ? 62 : L.tablet ? 60 : L.compact ? 38 : 44;
       // 置き場所：パソコンはレーダーの左。スマホ横画面はレーダーの真上。
       // スマホ縦画面は右はしで、スキル欄・カード一覧より上（重ならないように実際の位置を見て決める）
       let cx, cy;
@@ -327,9 +332,9 @@
       for (let i = 0; i < 3; i++) { const a = -Math.PI / 2 + i / 3 * Math.PI * 2; g.lineBetween(cx + Math.cos(a) * (R - 7), cy + Math.sin(a) * (R - 7), cx + Math.cos(a) * (R + 3), cy + Math.sin(a) * (R + 3)); }
       g.lineStyle(2, on ? 0x9ff0ff : 0xd8a83a, 0.9); g.strokeCircle(cx, cy, R + 4);
       if (on) { g.fillStyle(0x6fe0ff, 0.15 + Math.sin(this.time.now / 80) * 0.08); g.fillCircle(cx, cy, R - 7); }
-      this.dashTxt.setPosition(cx, cy - (L.compact ? 5 : 6)).setText(on ? '💨 GO!' : '💨 ダッシュ').setFontSize(L.phone ? 16 : L.compact ? 12 : 14).setColor(lock ? '#ff9a8a' : '#fff8ea');
+      this.dashTxt.setPosition(cx, cy - (L.compact ? 5 : 6)).setText(on ? '💨 GO!' : '💨 ダッシュ').setFontSize(L.phone || L.tablet ? 16 : L.compact ? 12 : 14).setColor(lock ? '#ff9a8a' : '#fff8ea');
       const left = lock ? Math.ceil((1 - sta) * GD.DASH_RECHARGE) : 0;
-      this.dashSub.setPosition(cx, cy + (L.compact ? 11 : 13)).setText(lock ? `あと${left}秒` : L.compact ? `${(sta * GD.DASH_TIME).toFixed(1)}秒` : `Shift／Space`).setColor(lock ? '#ff9a8a' : '#bfe8ff');
+      this.dashSub.setPosition(cx, cy + (L.compact ? 11 : 13)).setText(lock ? `あと${left}秒` : L.compact || L.touch ? `${(sta * GD.DASH_TIME).toFixed(1)}秒` : `Shift／Space`).setColor(lock ? '#ff9a8a' : '#bfe8ff');
       this.dashG.setAlpha(me.a ? 1 : 0.4);
     }
 
@@ -441,11 +446,13 @@
       const portrait = h > w && w < 760; // スマホ縦画面
       const phone = !portrait && h < 520; // スマホ横画面（パソコンと同じ並びで、ボタンを大きく）
       const compact = w < 760 || phone;
-      const L = this.L = { w, h, compact, portrait, phone };
+      const touch = UI.isTouch(); // スマホ・タブレット（指で操作）
+      const L = this.L = { w, h, compact, portrait, phone, touch, tablet: touch && !phone && !portrait };
+      const fx = UI.isFull() ? 46 : 0; // 全画面のときは左上に ✕ があるので、その分右へ
       if (portrait) {
         L.mm = 118;
         L.mmX = w - 10 - L.mm; L.mmY = 10;
-        L.hud = { x: 10, y: 10, w: w - 30 - L.mm, h: 66 };
+        L.hud = { x: 10 + fx, y: 10, w: w - 30 - L.mm - fx, h: 66 };
         L.cx = L.hud.x + L.hud.w / 2;
         L.lb = { w: 132, rows: 3, x: w - 10 - 132, y: L.mmY + L.mm + 8, alpha: 0.6 };
         this.cpText.setPosition(L.cx, 82).setFontSize(18);
@@ -458,7 +465,7 @@
         L.mmX = w - 12 - L.mm; L.mmY = h - 12 - L.mm;
         L.lb = { w: 150, rows: 3, alpha: 0.75 };
         L.lb.x = w - 12 - L.lb.w; L.lb.y = 10;
-        L.hud = { x: 12, y: 10, w: Math.min(240, w * 0.32), h: 64 };
+        L.hud = { x: 12 + fx, y: 10, w: Math.min(240, w * 0.32), h: 64 };
         L.cx = w / 2;
         this.cpText.setPosition(w / 2, 10).setFontSize(20);
         this.subText.setPosition(w / 2, 38);
@@ -467,7 +474,7 @@
         L.mm = compact ? 140 : 190;
         L.mmX = w - 12 - L.mm; L.mmY = h - 12 - L.mm;
         L.lb = { w: compact ? 150 : 210, rows: compact ? 3 : 5, alpha: 0.8 };
-        L.hud = { x: 12, y: 12, w: compact ? Math.min(210, w - L.lb.w - 36) : 280, h: 70 };
+        L.hud = { x: 12 + fx, y: 12, w: compact ? Math.min(210, w - L.lb.w - 36) : 280, h: 70 };
         L.lb.x = w - 12 - L.lb.w; L.lb.y = 12;
         L.cx = w / 2;
         this.cpText.setPosition(w / 2, compact ? 90 : 12).setFontSize(compact ? 20 : 24);
@@ -476,7 +483,7 @@
       }
       // HPの下に1列：退出・音・チャット・自動（すき間をそろえて、左から順に）
       // スマホは指で押しやすいように大きめ、せまいパソコンの画面は少し小さめ
-      const bs = phone ? 1.08 : compact ? 0.85 : 1, gap = 8 * bs;
+      const bs = phone ? 1.08 : L.tablet ? 1.2 : compact ? 0.85 : 1, gap = 8 * bs;
       const by = L.hud.y + L.hud.h + 8 + 20 * bs;
       this.rowBottom = by + 20 * bs;
       if (!portrait) {
@@ -598,8 +605,8 @@
     drawSkill(me) {
       const L = this.L, g = this.g;
       const def = GD.SPECIES[me.sp];
-      // スマホ：左下は移動に使うので、ランキングの左に丸いボタンだけ出す（スキルのたまり具合つき）
-      if (L.phone || L.portrait) { this.drawSkillBtn(me, def); return; }
+      // どの画面でも、ランキングの左に丸いボタンを出す（左下は移動に使うのであける。スキルのたまり具合つき）
+      if (L) { this.drawSkillBtn(me, def); return; }
       this.skBtn = null;
       if (this.skI) this.skI.setVisible(false);
       [this.skName, this.skSub, this.skPow].forEach(t => t.setVisible(true));
@@ -641,7 +648,7 @@
     }
 
     drawSkillBtn(me, def) {
-      const L = this.L, g = this.g, r = 26;
+      const L = this.L, g = this.g, r = L.phone ? 26 : L.tablet ? 32 : L.compact ? 26 : 30;
       const cx = L.lb.x - 14 - r, cy = L.lb.y + r + 4;
       this.skBtn = { cx, cy, r };
       this.skPos = null;
@@ -667,6 +674,20 @@
       g.fillStyle(0x3a6ad8, 1); g.fillCircle(cx - r * 0.78, cy - r * 0.78, 8);
       if (!this.skI) this.skI = this.add.text(0, 0, 'i', TB(11, '#ffffff', '#10141f', 2)).setOrigin(0.5).setDepth(4);
       this.skI.setPosition(cx - r * 0.78, cy - r * 0.78).setVisible(true);
+      // 遊び方（？）：スキルのボタンの左
+      const hr = Math.round(r * 0.62), hx = cx - r - 12 - hr;
+      if (!this.helpBtn) {
+        const ht = this.add.text(0, 0, '？', TB(16, '#ffffff', '#10141f', 3)).setOrigin(0.5).setDepth(4);
+        const hz = this.add.zone(0, 0, 10, 10).setInteractive({ useHandCursor: true }).setDepth(5);
+        hz.on('pointerdown', () => { Sfx.play('click'); this.startTutorial(); });
+        this.helpBtn = { ht, hz };
+      }
+      g.fillStyle(0x0b0f1c, 0.85); g.fillCircle(hx, cy, hr);
+      g.lineStyle(2.5, 0xffffff, 0.9); g.strokeCircle(hx, cy, hr);
+      this.helpBtn.ht.setPosition(hx, cy).setFontSize(Math.round(hr * 1.1));
+      this.helpBtn.hz.setPosition(hx, cy).setSize(hr * 2 + 12, hr * 2 + 12);
+      if (this.helpBtn.hz.input) this.helpBtn.hz.input.hitArea.setTo(0, 0, hr * 2 + 12, hr * 2 + 12);
+      this.helpPos = { x: hx, y: cy, r: hr };
       const z = r * 2 + 14;
       this.skZone.setPosition(cx, cy).setSize(z, z);
       if (this.skZone.input) this.skZone.input.hitArea.setTo(0, 0, z, z);
@@ -763,6 +784,73 @@
       const mine = this.info;
       if (this.infoTimer) this.infoTimer.remove();
       this.infoTimer = this.time.delayedCall(B ? 6000 : 2600, () => { if (this.info === mine) this.closeInfo(); });
+    }
+    // ---------- 遊び方（実際の画面の上で、指さしながら10秒くらい） ----------
+    startTutorial() {
+      if (this.tut || !this.L || !this.dashPos) return;
+      const L = this.L, touch = L.touch || L.phone || L.portrait;
+      const dp = this.dashPos, sb = this.skBtn, ab = this.autoBtn.getBounds();
+      const steps = [
+        { x: L.w * (touch ? 0.3 : 0.5), y: L.h * 0.62, r: 0, drag: true,
+          text: touch ? '画面のどこでも、指でドラッグすると移動！' : 'WASD／矢印キーで移動！（マウスでドラッグでもOK）' },
+        { x: L.w / 2, y: L.h / 2, r: 46, text: '攻撃とスキルは自動！ 敵に近づくだけでOK' },
+        { x: dp.cx, y: dp.cy, r: dp.R + 8, text: touch ? 'おしているあいだダッシュ！ 輪はスタミナ' : 'Shift／Space でダッシュ！ 輪はスタミナ' },
+      ];
+      if (sb) steps.push({ x: sb.cx, y: sb.cy, r: sb.r + 8, text: touch ? 'タップで、キャラとスキルの説明' : 'マウスを乗せると、キャラとスキルの説明' });
+      steps.push({ x: ab.centerX, y: ab.centerY, r: Math.max(ab.width, ab.height) / 2 + 6, text: 'レベルアップのカードを、自動でえらべる' });
+      const D = 200, objs = [];
+      const dim = this.add.graphics().setDepth(D);
+      const ring = this.add.graphics().setDepth(D + 1);
+      const hand = this.add.text(0, 0, '👆', { fontSize: '40px' }).setOrigin(0.3, 0).setDepth(D + 3);
+      const bw = Math.min(460, L.w - 40);
+      const box = this.add.graphics().setDepth(D + 2);
+      const txt = this.add.text(0, 0, '', TB(L.compact ? 17 : 20, '#fff8ea', '#0a0614', 4, { align: 'center', wordWrap: { width: bw - 30, useAdvancedWrap: true } })).setOrigin(0.5).setDepth(D + 3);
+      const dots = this.add.text(0, 0, '', TR(13, '#d8ccf0', '#0a0614', 3)).setOrigin(0.5).setDepth(D + 3);
+      const skip = button(this, L.w / 2, L.h - 28, 120, 38, 'スキップ ▶▶', () => end(), { size: 15 }).setDepth(D + 4);
+      const zone = this.add.zone(0, 0, L.w, L.h).setOrigin(0).setInteractive().setDepth(D);
+      objs.push(dim, ring, hand, box, txt, dots, skip, zone);
+      let i = -1, timer = null, tw = [];
+      const show = k => {
+        i = k;
+        if (i >= steps.length) { end(); return; }
+        const st = steps[i];
+        tw.forEach(t => t.remove()); tw = [];
+        dim.clear(); dim.fillStyle(0x05030c, 0.5); dim.fillRect(0, 0, L.w, L.h);
+        ring.clear();
+        if (st.r) {
+          ring.lineStyle(5, 0xffe07a, 1); ring.strokeCircle(st.x, st.y, st.r);
+          ring.lineStyle(12, 0xffe07a, 0.25); ring.strokeCircle(st.x, st.y, st.r + 6);
+          ring.setAlpha(1);
+          tw.push(this.tweens.add({ targets: ring, alpha: 0.45, duration: 450, yoyo: true, repeat: -1 }));
+        }
+        // 指：ドラッグは左右に動かす、ボタンはトントンと押す
+        hand.setPosition(st.x, st.y + (st.r ? st.r * 0.2 : 0)).setAlpha(1);
+        if (st.drag) tw.push(this.tweens.add({ targets: hand, x: st.x + 120, y: st.y - 40, duration: 800, yoyo: true, repeat: -1, ease: 'Sine.inOut' }));
+        else tw.push(this.tweens.add({ targets: hand, y: hand.y + 10, duration: 260, yoyo: true, repeat: -1 }));
+        // 説明：指している所と重ならないよう、上半分なら下に、下半分なら上に
+        txt.setText(st.text);
+        const bh = txt.height + 24;
+        const by = st.y < L.h / 2 ? Math.min(L.h - bh - 50, st.y + (st.r || 30) + 60) : Math.max(10, st.y - (st.r || 30) - bh - 24);
+        const bx = Phaser.Math.Clamp(st.x - bw / 2, 10, L.w - bw - 10);
+        box.clear(); box.fillStyle(0x140e24, 0.94); box.fillRoundedRect(bx, by, bw, bh, 14);
+        box.lineStyle(3, 0xffe07a, 1); box.strokeRoundedRect(bx, by, bw, bh, 14);
+        txt.setPosition(bx + bw / 2, by + bh / 2);
+        dots.setText(steps.map((s, j) => (j === i ? '●' : '○')).join(' ') + '　タップで次へ').setPosition(bx + bw / 2, by + bh + 12);
+        if (timer) timer.remove();
+        timer = this.time.delayedCall(2300, () => show(i + 1));
+      };
+      const end = () => {
+        if (!this.tut) return;
+        if (timer) timer.remove();
+        tw.forEach(t => t.remove());
+        objs.forEach(o => o.destroy());
+        this.tut = null;
+        try { localStorage.setItem('nakama_tut', '1'); } catch (e) { /* noop */ }
+      };
+      zone.on('pointerdown', () => show(i + 1));
+      this.tut = { end };
+      this.closeInfo();
+      show(0);
     }
     closeInfo() {
       if (this.info) this.info.forEach(o => o.destroy());
