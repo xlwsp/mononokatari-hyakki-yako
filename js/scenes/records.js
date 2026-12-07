@@ -110,7 +110,7 @@
         const ry = yy + i * rh, have = cons[c.id] || 0, on = bag.includes(c.id);
         const g = D(scene.add.graphics());
         g.fillStyle(on ? 0x3a2c10 : 0x17122c, 0.95); g.fillRoundedRect(x + 16, ry, pw - 32, rh - 6, 12);
-        g.lineStyle(on ? 3 : 1.5, on ? 0xffd76a : 0xffffff, on ? 1 : 0.45); g.strokeRoundedRect(x + 16, ry, pw - 32, rh - 6, 12);
+        g.lineStyle(on ? 3 : 1.5, on ? 0xffd76a : 0xd9b45a, on ? 1 : 0.5); g.strokeRoundedRect(x + 16, ry, pw - 32, rh - 6, 12);
         D(scene.add.text(x + 46, ry + (rh - 6) / 2, c.icon, { fontSize: small ? '30px' : '38px' }).setOrigin(0.5));
         D(scene.add.text(x + 80, ry + 8, `${c.name}　${c.price}P`, TR(small ? 14 : 17, INK)));
         D(scene.add.text(x + 80, ry + (small ? 30 : 34), c.desc, TR(small ? 11 : 13, SOFT, null, 0, { wordWrap: { width: pw - 330, useAdvancedWrap: true } })));

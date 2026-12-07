@@ -12,21 +12,21 @@
     wrap.id = 'nameEditor';
     wrap.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(20,10,30,0.66);display:flex;align-items:flex-start;justify-content:center;padding-top:40px;';
     const box = document.createElement('div');
-    box.style.cssText = 'width:min(420px,calc(100% - 32px));background:rgba(12,8,24,0.94);border:3px solid #fff;border-radius:18px;padding:18px 18px 16px;box-shadow:0 10px 30px rgba(0,0,0,0.5);font-family:"M PLUS Rounded 1c",sans-serif;text-align:center;';
+    box.style.cssText = 'width:min(420px,calc(100% - 32px));background:linear-gradient(180deg,rgba(42,17,16,.97),rgba(16,8,28,.97));border:2px solid #d9b45a;border-radius:4px;outline:1px solid rgba(217,180,90,.4);outline-offset:-7px;padding:18px 18px 16px;box-shadow:0 10px 30px rgba(0,0,0,0.5);font-family:"M PLUS Rounded 1c",sans-serif;text-align:center;';
     const title = document.createElement('div');
     title.textContent = opt.title || 'なまえ';
-    title.style.cssText = 'font-weight:900;font-size:22px;color:#fff4e6;margin-bottom:4px;';
+    title.style.cssText = 'font-family:"Yuji Syuku",serif;font-weight:400;font-size:24px;color:#f4dc95;text-shadow:0 2px 2px #000;margin-bottom:4px;';
     const sub = document.createElement('div');
     sub.textContent = opt.sub || 'ランキングやほかの人の画面に表示されます（12文字まで）';
     sub.style.cssText = 'font-weight:800;font-size:13px;color:#cfc2e6;margin-bottom:12px;';
     const inp = document.createElement('input');
     inp.type = 'text'; inp.maxLength = 12; inp.placeholder = 'プレイヤー'; inp.value = opt.value || '';
     inp.autocomplete = 'off'; inp.enterKeyHint = 'done';
-    inp.style.cssText = 'width:100%;box-sizing:border-box;height:52px;border-radius:12px;border:2px solid #fff;background:#140e24;padding:0 12px;font-family:inherit;font-weight:800;font-size:20px;color:#fff4e6;outline:none;text-align:center;';
+    inp.style.cssText = 'width:100%;box-sizing:border-box;height:52px;border-radius:3px;border:1.5px solid #d9b45a;background:#10081c;padding:0 12px;font-family:inherit;font-weight:800;font-size:20px;color:#fff4e6;outline:none;text-align:center;';
     const row = document.createElement('div');
     row.style.cssText = 'display:flex;gap:10px;margin-top:14px;';
-    const mk = (label, bg, fg) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `flex:1;height:50px;border-radius:12px;border:2px solid #fff;background:${bg};color:${fg};font-family:inherit;font-weight:900;font-size:19px;cursor:pointer;`; return b; };
-    const cancel = mk(opt.cancelLabel || 'やめる', 'rgba(255,255,255,0.08)', '#fff4e6'), ok = mk('けってい', 'rgba(255,110,90,0.35)', '#fff8ea');
+    const mk = (label, bg, fg) => { const b = document.createElement('button'); b.textContent = label; b.style.cssText = `flex:1;height:50px;border-radius:3px;border:1.5px solid #d9b45a;background:${bg};color:${fg};font-family:inherit;font-weight:900;font-size:19px;cursor:pointer;`; return b; };
+    const cancel = mk(opt.cancelLabel || 'やめる', 'linear-gradient(180deg,rgba(40,22,60,.85),rgba(16,8,28,.9))', '#fff4e6'), ok = mk('けってい', 'linear-gradient(180deg,#4a1d17,#2a1110 60%,#1a0909)', '#fff8ea');
     row.append(cancel, ok); box.append(title, sub, inp, row); wrap.append(box);
     UI.domRoot().appendChild(wrap); UI.guardDom(wrap);
     // 入力中はゲームのキー操作を止める（WASD・スペースなどが打てなくならないように）
@@ -314,17 +314,17 @@
       wrap.style.cssText = 'position:fixed;inset:0;z-index:1000;background:rgba(20,10,30,0.66);display:flex;align-items:flex-start;justify-content:center;padding-top:20px;overflow:auto;';
       const F = "'M PLUS Rounded 1c',sans-serif"; // style="..." の中に入れるので、" ではなく ' でかこむ
       wrap.innerHTML = `
-        <div style="width:min(480px,calc(100% - 28px));background:rgba(12,8,24,0.94);border:3px solid #fff;border-radius:18px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-family:${F};color:#fff4e6;">
+        <div style="width:min(480px,calc(100% - 28px));background:linear-gradient(180deg,rgba(42,17,16,.97),rgba(16,8,28,.97));border:2px solid #d9b45a;border-radius:4px;outline:1px solid rgba(217,180,90,.4);outline-offset:-7px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.5);font-family:${F};color:#fff4e6;">
           <div style="font-weight:900;font-size:22px;text-align:center">📮 ご意見・バグ報告</div>
           <div style="font-weight:800;font-size:12.5px;color:#cfc2e6;text-align:center;margin:4px 0 10px">運営に届きます。ほかのプレイヤーには見えません</div>
           <div id="fbKinds" style="display:flex;gap:6px;margin-bottom:10px"></div>
           <div id="fbStars" style="text-align:center;font-size:30px;margin-bottom:6px;cursor:pointer;user-select:none"></div>
-          <textarea id="fbText" maxlength="2000" placeholder="ここに書いてね（2000文字まで）" style="width:100%;box-sizing:border-box;height:150px;border-radius:12px;border:2px solid #fff;background:#140e24;padding:10px;font-family:${F};font-weight:800;font-size:16px;color:#ffffff;-webkit-text-fill-color:#ffffff;caret-color:#ffffff;resize:vertical;outline:none"></textarea>
+          <textarea id="fbText" maxlength="2000" placeholder="ここに書いてね（2000文字まで）" style="width:100%;box-sizing:border-box;height:150px;border-radius:3px;border:1.5px solid #d9b45a;background:#140e24;padding:10px;font-family:${F};font-weight:800;font-size:16px;color:#ffffff;-webkit-text-fill-color:#ffffff;caret-color:#ffffff;resize:vertical;outline:none"></textarea>
           <style>#fbText::placeholder{color:rgba(255,255,255,0.55);-webkit-text-fill-color:rgba(255,255,255,0.55)}</style>
           <div id="fbMsg" style="font-weight:800;font-size:13px;color:#ff8a7a;min-height:18px;margin:4px 0"></div>
           <div style="display:flex;gap:10px">
-            <button id="fbCancel" style="flex:1;height:48px;border-radius:12px;border:2px solid #fff;background:rgba(255,255,255,0.08);color:#fff4e6;font-family:${F};font-weight:900;font-size:18px">とじる</button>
-            <button id="fbSend" style="flex:1;height:48px;border-radius:12px;border:2px solid #fff;background:rgba(255,110,90,0.35);color:#fff8ea;font-family:${F};font-weight:900;font-size:18px">送信する</button>
+            <button id="fbCancel" style="flex:1;height:48px;border-radius:3px;border:1.5px solid #d9b45a;background:linear-gradient(180deg,rgba(40,22,60,.85),rgba(16,8,28,.9));color:#fff4e6;font-family:${F};font-weight:900;font-size:18px">とじる</button>
+            <button id="fbSend" style="flex:1;height:48px;border-radius:3px;border:1.5px solid #d9b45a;background:linear-gradient(180deg,#4a1d17,#2a1110 60%,#1a0909);color:#fff8ea;font-family:${F};font-weight:900;font-size:18px">送信する</button>
           </div>
         </div>`;
       UI.domRoot().appendChild(wrap); UI.guardDom(wrap);
@@ -418,7 +418,7 @@
       const nameInput = (x, y, iw, ih, fs) => {
         this.input_ = { node: { value: store.get('name', ''), style: {} } }; // 名前の値（前と同じ形で読めるように）
         const g = this.add.graphics();
-        const draw = hov => { g.clear(); g.fillStyle(hov ? 0x2a2040 : 0x140e24, 0.9); g.fillRoundedRect(x, y - ih / 2, iw, ih, 10); g.lineStyle(2, 0xffffff, hov ? 1 : 0.7); g.strokeRoundedRect(x, y - ih / 2, iw, ih, 10); };
+        const draw = hov => { g.clear(); g.fillStyle(hov ? 0x2a1424 : 0x10081c, 0.92); g.fillRoundedRect(x, y - ih / 2, iw, ih, 3); g.lineStyle(1.5, 0xd9b45a, hov ? 1 : 0.75); g.strokeRoundedRect(x, y - ih / 2, iw, ih, 3); };
         draw(false);
         const txt = this.add.text(x + 12, y, '', TR(fs, '#fff8f0')).setOrigin(0, 0.5);
         const narrow = iw < 260;

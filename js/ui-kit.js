@@ -109,7 +109,7 @@
     const g = scene.add.graphics();
     const col = opt.color || C.green, dark = opt.dark || C.greenDark;
     const txt = scene.add.text(0, 0, label, opt.night
-      ? Object.assign(TB(opt.size || Math.min(26, h * 0.42), '#fff8f0', '#0a0614', 3), { shadow: { offsetX: 0, offsetY: 0, color: 'rgba(190,150,255,0.85)', blur: 8, stroke: true, fill: false } })
+      ? Object.assign(TB(opt.size || Math.min(26, h * 0.42), '#f2e5c6', '#1a0909', 3), { shadow: { offsetX: 0, offsetY: 2, color: 'rgba(0,0,0,0.85)', blur: 2, stroke: true, fill: true } })
       : opt.brush
       ? Object.assign(TB(opt.size || Math.min(26, h * 0.42), '#fff', Tex.rgb(dark, -0.45), 4), { shadow: undefined })
       : TO(opt.size || Math.min(26, h * 0.42), '#fff', Tex.rgb(dark, -0.35), 4)).setOrigin(0.5);
@@ -119,8 +119,8 @@
       if (opt.night) { // 夜の枠：半透明の黒＋白い線＋角の◆
         const dy = down ? 2 : 0, hl = (hover || focused) && !disabled;
         frameDraw(g, -w / 2, -h / 2 + dy, w, h, {
-          glow: hl ? 0xb48cff : null, alpha: disabled ? 0.4 : hl ? 0.72 : 0.6,
-          tint: opt.accent, lineA: disabled ? 0.4 : 1, line: focused ? 0xffe7a0 : 0xffffff, inner: false,
+          glow: hl ? 0xf4dc95 : null, alpha: disabled ? 0.4 : hl ? 0.72 : 0.6,
+          tint: opt.accent, lineA: disabled ? 0.4 : 1, line: focused ? 0xfff2b0 : 0xffffff, inner: false,
         });
         txt.y = dy + (opt.labelDy || 0); txt.setAlpha(disabled ? 0.5 : 1);
         return;
@@ -175,19 +175,43 @@
       gem(g, cx, cy, s, col == null ? 0xfff6e6 : col, 1);
     }
   }
+  // 漆塗りの板（ろくろ首・モノの塔とそろえた見た目）：こげ茶〜夜色の板＋金の二重線＋角の金の◆
+  const KIN = 0xd9b45a, KIN_HI = 0xf4dc95;
   function frameDraw(g, x, y, w, h, opt = {}) {
-    const r = opt.r == null ? Math.min(14, h * 0.2) : opt.r;
-    if (opt.glow) { g.fillStyle(opt.glow, 0.22); g.fillRoundedRect(x - 6, y - 6, w + 12, h + 12, r + 6); }
-    g.fillStyle(opt.fill == null ? 0x07050f : opt.fill, opt.alpha == null ? 0.6 : opt.alpha);
-    g.fillRoundedRect(x, y, w, h, r);
-    if (opt.tint != null) { g.fillStyle(opt.tint, 0.18); g.fillRoundedRect(x, y, w, h, r); }
-    g.lineStyle(opt.lw || (h > 80 ? 3 : 2.5), opt.line || 0xffffff, opt.lineA == null ? 0.95 : opt.lineA);
-    g.strokeRoundedRect(x, y, w, h, r);
-    if (opt.inner !== false && h > 70 && w > 70) {
-      g.lineStyle(1, opt.line || 0xffffff, 0.2); g.strokeRoundedRect(x + 6, y + 6, w - 12, h - 12, Math.max(2, r - 5));
+    const small = h <= 80;
+    // 角：ボタンは角を切った形、大きな板は ほんの少しだけ丸く
+    const cut = small ? Math.min(10, h * 0.22, w * 0.1) : 0;
+    const shape = (dx, col, a) => {
+      const X = x + dx, Y = y + dx, W = w - dx * 2, H = h - dx * 2, c = Math.max(0, cut - dx * 0.4);
+      g.fillStyle(col, a);
+      if (c) g.fillPoints([{ x: X + c, y: Y }, { x: X + W - c, y: Y }, { x: X + W, y: Y + c }, { x: X + W, y: Y + H - c }, { x: X + W - c, y: Y + H }, { x: X + c, y: Y + H }, { x: X, y: Y + H - c }, { x: X, y: Y + c }], true);
+      else g.fillRoundedRect(X, Y, W, H, 3);
+    };
+    const line = (dx, col, a, lw) => {
+      const X = x + dx, Y = y + dx, W = w - dx * 2, H = h - dx * 2, c = Math.max(0, cut - dx * 0.4);
+      g.lineStyle(lw, col, a);
+      if (c) g.strokePoints([{ x: X + c, y: Y }, { x: X + W - c, y: Y }, { x: X + W, y: Y + c }, { x: X + W, y: Y + H - c }, { x: X + W - c, y: Y + H }, { x: X + c, y: Y + H }, { x: X, y: Y + H - c }, { x: X, y: Y + c }], true, true);
+      else g.strokeRoundedRect(X, Y, W, H, 3);
+    };
+    const A = opt.alpha == null ? 0.6 : opt.alpha;
+    const a = Math.min(0.96, 0.35 + A * 0.7);   // 前より少し 濃く（漆の板らしく）
+    if (opt.glow) { g.fillStyle(KIN_HI, 0.2); g.fillRoundedRect(x - 5, y - 5, w + 10, h + 10, cut + 4); }
+    // 板：上は漆の赤茶、下は夜の紫
+    shape(0, small ? 0x2a1110 : 0x1d0e1a, a);
+    g.fillStyle(small ? 0x1a0909 : 0x10081c, a * 0.8); g.fillRect(x + cut * 0.3, y + h * 0.55, w - cut * 0.6, h * 0.45 - cut * 0.3);
+    if (small) { g.fillStyle(0xffffff, 0.07 * (opt.lineA == null ? 1 : opt.lineA)); g.fillRect(x + cut, y + 3, w - cut * 2, h * 0.42); }
+    if (opt.tint != null) shape(0, opt.tint, 0.16);
+    // 金の線（外は太め、内は うすく）
+    const la = opt.lineA == null ? 0.95 : opt.lineA;
+    const lc = opt.line != null && opt.line !== 0xffffff ? opt.line : KIN;
+    line(0, lc, la, opt.lw || (small ? 2 : 2.5));
+    if (w > 40 && h > 26) line(small ? 4 : 5, KIN, 0.4 * la, 1);
+    const s = opt.gem == null ? Phaser.Math.Clamp(Math.min(w, h) * 0.06, 3, 7) : opt.gem;
+    if (s) {
+      if (small && w >= 90) { // ボタン：左右のまん中に金の点
+        for (const cx of [x + Math.max(9, cut + 2), x + w - Math.max(9, cut + 2)]) { g.fillStyle(KIN_HI, 0.9 * la); g.fillCircle(cx, y + h / 2, 2); }
+      } else if (!small) cornerGems(g, x + 1, y + 1, w - 2, h - 2, s, opt.gemCol == null ? KIN_HI : opt.gemCol);
     }
-    const s = opt.gem == null ? Phaser.Math.Clamp(Math.min(w, h) * 0.07, 4, 8) : opt.gem;
-    if (s) cornerGems(g, x + 1, y + 1, w - 2, h - 2, s, opt.gemCol);
     return g;
   }
   function nightFrame(scene, x, y, w, h, opt = {}) { return frameDraw(scene.add.graphics(), x, y, w, h, opt); }
@@ -375,7 +399,7 @@
       b.id = 'fsExit';
       b.textContent = '✕';
       b.style.cssText = 'position:absolute;left:6px;top:6px;width:34px;height:34px;border-radius:50%;display:none;align-items:center;justify-content:center;'
-        + 'background:rgba(12,8,24,.72);border:2px solid rgba(255,255,255,.85);color:#fff;font:900 18px sans-serif;z-index:60;cursor:pointer;user-select:none;-webkit-user-select:none;';
+        + 'background:radial-gradient(circle at 38% 30%,#5a2620,#2a1110 55%,#120606);border:2px solid #d9b45a;color:#f4dc95;font:900 18px sans-serif;z-index:60;cursor:pointer;user-select:none;-webkit-user-select:none;';
       b.addEventListener('pointerdown', e => {
         e.preventDefault(); e.stopPropagation();
         FS.want = false;

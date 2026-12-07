@@ -857,8 +857,8 @@
       c.add([g, t, dot]);
       this.optDraw = open => {
         g.clear();
-        g.fillStyle(open ? 0x3a2a64 : 0x0c0818, 0.82); g.fillRoundedRect(-W0 / 2, -H0 / 2, W0, H0, 12);
-        g.lineStyle(2.5, open ? 0xffe7a0 : 0xffffff, 0.95); g.strokeRoundedRect(-W0 / 2, -H0 / 2, W0, H0, 12);
+        g.fillStyle(open ? 0x4a1d17 : 0x2a1110, 0.88); g.fillRoundedRect(-W0 / 2, -H0 / 2, W0, H0, 3);
+        g.lineStyle(2, open ? 0xf4dc95 : 0xd9b45a, 0.95); g.strokeRoundedRect(-W0 / 2, -H0 / 2, W0, H0, 3);
         Ico.gear(g, -W0 / 2 + 24, 0, 14, 0xffe7a0);
       };
       this.optDraw(false);
