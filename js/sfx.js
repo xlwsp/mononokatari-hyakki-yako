@@ -23,13 +23,24 @@
     ctx: null,
     muted: false,
     last: {},
+    // 効果音の音量（0 / 0.5 / 1）。BGM とは別に調整できる
+    vol: (() => { let v = 1; try { v = parseFloat(localStorage.getItem('nakama_sfx') || '1'); } catch (e) { /* noop */ } return isNaN(v) ? 1 : v; })(),
+    out: null,
     init() {
       if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
       try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { this.ctx = null; }
+      if (this.ctx) { this.out = this.ctx.createGain(); this.out.gain.value = this.level(); this.out.connect(this.ctx.destination); }
+    },
+    level() { return this.vol >= 1 ? 1 : this.vol > 0 ? 0.4 : 0; },
+    toggleVol() {
+      this.vol = this.vol >= 1 ? 0 : this.vol > 0 ? 1 : 0.5;
+      try { localStorage.setItem('nakama_sfx', String(this.vol)); } catch (e) { /* noop */ }
+      if (this.out) this.out.gain.setTargetAtTime(this.level(), this.ctx.currentTime, 0.05);
+      return this.vol;
     },
     tone(freq, dur, type = 'sine', vol = 0.05, slide = 0, delay = 0) {
       const c = this.ctx;
-      if (!c || this.muted) return;
+      if (!c || this.muted || this.vol <= 0) return;
       const t = c.currentTime + delay;
       const o = c.createOscillator(), g = c.createGain();
       o.type = type;
@@ -37,13 +48,13 @@
       if (slide) o.frequency.linearRampToValueAtTime(Math.max(30, freq + slide), t + dur);
       g.gain.setValueAtTime(vol, t);
       g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      o.connect(g); g.connect(c.destination);
+      o.connect(g); g.connect(this.out);
       o.start(t); o.stop(t + dur + 0.02);
     },
     // ノイズ（シュワッ・ドーン用）
     noise(dur, vol, freq, delay) {
       const c = this.ctx;
-      if (!c || this.muted) return;
+      if (!c || this.muted || this.vol <= 0) return;
       const t = c.currentTime + (delay || 0);
       const len = Math.floor(c.sampleRate * dur);
       const buf = c.createBuffer(1, len, c.sampleRate);
@@ -52,7 +63,7 @@
       const src = c.createBufferSource(); src.buffer = buf;
       const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq || 1200; f.Q.value = 0.8;
       const g = c.createGain(); g.gain.setValueAtTime(vol || 0.08, t); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-      src.connect(f); f.connect(g); g.connect(c.destination);
+      src.connect(f); f.connect(g); g.connect(this.out);
       src.start(t);
     },
     // 連続で拾うと音階が上がる
@@ -76,7 +87,7 @@
     // 敵を倒した音：ポンッ・パチュッと弾ける。コンボが続くほど音が高くなり、大きい敵は「ドパンッ」
     pop(ty, elite, combo) {
       const c = this.ctx;
-      if (!c || this.muted) return;
+      if (!c || this.muted || this.vol <= 0) return;
       const now = performance.now();
       const big = ty === 4 || ty === 15 || ty === 28 || ty === 29 || ty === 3 || ty === 8 || ty === 18 || ty === 21 || ty === 22 || ty === 24 || ty === 25 || elite;
       if (!big && now - (this.last.pop || 0) < 38) { this.popQ = (this.popQ || 0) + 1; return; } // 同時に倒したぶんはまとめる
@@ -88,7 +99,7 @@
         const d = this.popBuf.getChannelData(0);
         for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
       }
-      const out = c.destination;
+      const out = this.out;
       const osc = (type, f0, f1, dur, vol, at) => {
         const o = c.createOscillator(), g = c.createGain();
         o.type = type;

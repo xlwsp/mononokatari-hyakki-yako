@@ -552,6 +552,18 @@
         Net.saveInfo().then(d => { this.saveData = d; if (this.sys.isActive()) this.setSave(d); })
           .catch(() => { this.saveData = null; if (this.sys.isActive()) { this.setSave(null, false, true); this.showMaint(true); } });
       }
+      // 右上：BGM と 効果音 の音量（押すたびに 大 → OFF → 小 → 大）
+      const volW = v => (v >= 1 ? '大' : v > 0 ? '小' : 'OFF');
+      const vsz = Math.min(1, w / 900);
+      const vbw = Math.round(86 * vsz + 14), vbh = Math.round(30 * vsz + 6);
+      const vBtn = (i, icon, get, tog) => {
+        const b = NB(w - 10 - vbw / 2 - i * (vbw + 6), 10 + vbh / 2, vbw, vbh, `${icon} ${volW(get())}`, () => {
+          tog(); b.setLabel(`${icon} ${volW(get())}`); Sfx.init(); Sfx.play('click');
+        }, { size: Math.round(13 * vsz + 3) });
+        return b;
+      };
+      vBtn(1, '🎵BGM', () => Bgm.vol, () => Bgm.toggle());
+      vBtn(0, '🔔効果音', () => Sfx.vol, () => Sfx.toggleVol());
       this.pick(this.sp);
       this.refreshPts();
       if (!window.__titleSeen && !this.notice) this.showSplash();
@@ -618,7 +630,12 @@
       const small = pw < 480;
       const medal = ['#e8a810', '#8a9aa8', '#c0783a'];
       let weekly = store.get('rkw', '1') === '1';
-      let dyn = [], tabs = [];
+      let dyn = [], tabs = [], wheelFn = null, dragOff = null;
+      const unhook = () => {
+        if (wheelFn) this.input.off('wheel', wheelFn);
+        if (dragOff) dragOff();
+        wheelFn = dragOff = null;
+      };
       const D = o => { dyn.push(o); return add(o).setDepth(Math.max(o.depth || 0, 62)); };
       const drawTabs = () => {
         tabs.forEach(t => t.destroy());
@@ -634,6 +651,7 @@
         });
       };
       const load = () => {
+        unhook();
         dyn.forEach(o => o.active && o.destroy()); dyn = [];
         const status = D(this.add.text(w / 2, y + ph / 2, '読み込み中…', TR(18, '#cfc2e6')).setOrigin(0.5));
         const wk = weekly;
@@ -653,33 +671,76 @@
           }
           const list = (d && d.list) || [];
           if (!list.length) { D(this.add.text(w / 2, y + ph / 2, wk ? '今週の記録はまだありません\nいちばん乗りをめざそう！' : 'まだ記録がありません\nいちばん乗りをめざそう！', TR(18, '#cfc2e6', null, 0, { align: 'center' })).setOrigin(0.5)); return; }
-          const bottom = y + ph - 110;
-          const rowH = Math.max(24, Math.min(34, Math.floor((bottom - top) / list.length)));
-          const n = Math.min(list.length, Math.floor((bottom - top) / rowH));
-          const fs = rowH >= 32 ? 18 : rowH >= 28 ? 16 : 14, isz = rowH - 4;
-          for (let i = 0; i < n; i++) {
-            const r = list[i], ry = top + i * rowH + rowH / 2;
-            if (r.me) D(this.add.rectangle(w / 2, ry, pw - 28, rowH - 2, 0xffd76a, 0.28));
-            else if (i % 2 === 0) D(this.add.rectangle(w / 2, ry, pw - 28, rowH - 2, 0xffffff, 0.06));
-            const rc = i < 3 ? medal[i] : '#fff4e6';
-            D(this.add.text(x + 36, ry, i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1), TR(i < 3 ? fs + 2 : fs, rc, i < 3 ? '#fff' : null, i < 3 ? 4 : 0)).setOrigin(0.5).setDepth(63));
-            if (GD.SPECIES[r.sp]) {
-              const key = 'ic_' + r.sp + (r.ev ? '_e' : '');
-              const ic = D(this.add.image(x + 70, ry, this.textures.exists(key) ? key : 'ic_' + r.sp).setDepth(63));
-              ic.setScale(isz / ic.height);
-            }
-            // 右から：スコア → Lv → 名前（数字が大きくても重ならないように、幅を測って並べる）
-            const sc = D(this.add.text(x + pw - 22, ry, Number(r.sc).toLocaleString(), TR(fs, '#ffb070')).setOrigin(1, 0.5).setDepth(63));
-            const lvT = D(this.add.text(sc.x - sc.width - 12, ry, 'Lv' + r.lv, TR(fs - 3, '#cfc2e6')).setOrigin(1, 0.5).setDepth(63));
-            const nm = D(this.add.text(x + 92, ry, r.n, TR(fs, '#fff4e6')).setOrigin(0, 0.5).setDepth(63));
-            const room = lvT.x - lvT.width - 10 - nm.x;
-            while (nm.width > room && nm.text.length > 1) nm.setText(nm.text.slice(0, -2) + '…');
+          // 全員ぶんを 1行ずつ ずらして見る（見えている行の分だけ文字を作り、ずらしたら中身を書きかえる。重くならないように）
+          const bottom = y + ph - 118;
+          const rowH = small ? 30 : 34;
+          const n = Math.max(1, Math.min(list.length, Math.floor((bottom - top) / rowH)));
+          const fs = rowH >= 32 ? 18 : 16, isz = rowH - 4;
+          const maxOff = Math.max(0, list.length - n);
+          const rows = [];
+          for (let k = 0; k < n; k++) {
+            const ry = top + k * rowH + rowH / 2;
+            rows.push({
+              bg: D(this.add.rectangle(w / 2, ry, pw - 40, rowH - 2, 0xffffff, 0.06)),
+              no: D(this.add.text(x + 36, ry, '', TR(fs, '#fff4e6')).setOrigin(0.5).setDepth(63)),
+              ic: D(this.add.image(x + 70, ry, '__DEFAULT').setDepth(63).setVisible(false)),
+              sc: D(this.add.text(x + pw - 30, ry, '', TR(fs, '#ffb070')).setOrigin(1, 0.5).setDepth(63)),
+              lv: D(this.add.text(x + pw - 100, ry, '', TR(fs - 3, '#cfc2e6')).setOrigin(1, 0.5).setDepth(63)),
+              nm: D(this.add.text(x + 92, ry, '', TR(fs, '#fff4e6')).setOrigin(0, 0.5).setDepth(63)),
+            });
+          }
+          // 右はしの「いまどのへん」の目もり
+          const barTop = top, barH = n * rowH;
+          const bar = maxOff ? D(this.add.rectangle(x + pw - 14, barTop, 5, Math.max(20, barH * n / list.length), 0xffd76a, 0.7).setOrigin(0.5, 0).setDepth(63)) : null;
+          const pos = D(this.add.text(w / 2, bottom + 6, '', TR(small ? 12 : 13, '#cfc2e6')).setOrigin(0.5, 0).setDepth(63));
+          let off = 0;
+          const paint = () => {
+            rows.forEach((o, k) => {
+              const i = off + k, r = list[i];
+              const vis = !!r;
+              [o.bg, o.no, o.sc, o.lv, o.nm].forEach(t => t.setVisible(vis));
+              o.ic.setVisible(false);
+              if (!r) return;
+              o.bg.setFillStyle(r.me ? 0xffd76a : 0xffffff, r.me ? 0.28 : (i % 2 === 0 ? 0.06 : 0));
+              o.no.setText(i < 3 ? ['🥇', '🥈', '🥉'][i] : String(i + 1)).setColor(i < 3 ? medal[i] : '#fff4e6');
+              if (GD.SPECIES[r.sp]) {
+                const key = 'ic_' + r.sp + (r.ev ? '_e' : '');
+                o.ic.setTexture(this.textures.exists(key) ? key : 'ic_' + r.sp).setVisible(true);
+                o.ic.setScale(isz / o.ic.height);
+              }
+              // 右から：スコア → Lv → 名前（数字が大きくても重ならないように、幅を測って並べる）
+              o.sc.setText(Number(r.sc).toLocaleString());
+              o.lv.setText('Lv' + r.lv).setX(o.sc.x - o.sc.width - 12);
+              o.nm.setText(r.n);
+              const room = o.lv.x - o.lv.width - 10 - o.nm.x;
+              while (o.nm.width > room && o.nm.text.length > 1) o.nm.setText(o.nm.text.slice(0, -2) + '…');
+            });
+            if (bar) bar.setY(barTop + (barH - bar.height) * (off / maxOff));
+            pos.setText(maxOff ? `${off + 1}〜${Math.min(list.length, off + n)}位 ／ ${list.length}人（上下にずらして全員見られるよ）` : `${list.length}人`);
+          };
+          const scrollTo = v => { v = Phaser.Math.Clamp(Math.round(v), 0, maxOff); if (v !== off) { off = v; paint(); } };
+          paint();
+          if (maxOff) {
+            // マウスのホイール・指でずらす
+            wheelFn = (p, objs, dx, dy) => { if (!ui.closed && dy) scrollTo(off + Math.sign(dy) * Math.max(3, Math.round(Math.abs(dy) / rowH * 2))); };
+            this.input.on('wheel', wheelFn);
+            let drag = null;
+            const down = p => { if (p.y >= top && p.y <= top + barH && p.x >= x && p.x <= x + pw) drag = { y: p.y, off }; };
+            const move = p => { if (drag && p.isDown) scrollTo(drag.off - (p.y - drag.y) / rowH); };
+            const up = () => { drag = null; };
+            this.input.on('pointerdown', down); this.input.on('pointermove', move); this.input.on('pointerup', up);
+            dragOff = () => { this.input.off('pointerdown', down); this.input.off('pointermove', move); this.input.off('pointerup', up); };
+            // 自分の順位が下のほうなら、その近くから見せる
+            const me = list.findIndex(r => r.me);
+            if (me >= n) scrollTo(me - Math.floor(n / 2));
           }
           const m = d.mine;
           const mine = m ? `あなたの${wk ? '今週の' : ''}自己ベスト：${m.rank}位 / ${d.total}人　${Number(m.sc).toLocaleString()}` : `あなたの${wk ? '今週の' : ''}記録はまだありません`;
           D(this.add.text(w / 2, y + ph - 84, mine, TR(small ? 14 : 16, '#fff4e6')).setOrigin(0.5).setDepth(63));
         }).catch(() => { if (status.active) status.setText('サーバーにつながりません'); });
       };
+      const oldClose = ui.onClose;
+      ui.onClose = () => { unhook(); if (oldClose) oldClose(); };
       drawTabs(); load();
     }
 

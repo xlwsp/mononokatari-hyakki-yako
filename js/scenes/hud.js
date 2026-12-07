@@ -883,8 +883,10 @@
       const items = [
         { arrow: true, fn: later(() => this.toggleOptions(false)) },
         { title: '退出', sub: 'ロビーへ', col: 0xff7a6a, icon: (g, z) => Ico.door(g, 0, 0, z), fn: later(() => this.exit()) },
-        { title: '音', sub: volWord(Bgm.vol), col: 0x6ab6ff, icon: (g, z) => Ico.speaker(g, 0, 0, z, Bgm.vol),
+        { title: 'BGM', sub: volWord(Bgm.vol), col: 0x6ab6ff, icon: (g, z) => Ico.speaker(g, 0, 0, z, Bgm.vol),
           fn: ref => { Bgm.toggle(); ref.sub.setText(volWord(Bgm.vol)); ref.ig.clear(); Ico.speaker(ref.ig, 0, 0, ref.z, Bgm.vol); } },
+        { title: '効果音', sub: volWord(Sfx.vol), col: 0x8ad0ff, icon: (g, z) => Ico.speaker(g, 0, 0, z, Sfx.vol),
+          fn: ref => { Sfx.toggleVol(); ref.sub.setText(volWord(Sfx.vol)); ref.ig.clear(); Ico.speaker(ref.ig, 0, 0, ref.z, Sfx.vol); Sfx.play('click'); } },
         this.chatAvail ? { title: 'チャット', sub: '話す', col: 0x6ae0a0, icon: (g, z) => Ico.bubble(g, 0, 0, z), fn: later(() => this.openChat()) } : null,
         { title: 'カード自動', sub: autoWord(), col: autoCol(), icon: (g, z) => Ico.cards(g, 0, 0, z, this.autoCard, autoCol()), fn: later(() => this.toggleAutoPanel()) },
       ].filter(Boolean);

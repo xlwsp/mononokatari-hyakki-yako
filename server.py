@@ -280,7 +280,7 @@ class HighScores:
         self.data[tok] = {'n': name, 'sc': sc, 'sp': str(d.get('sp', '')), 'lv': int(d.get('lv', 1)), 'ev': 1 if d.get('ev') else 0, 't': int(time.time())}
         self.dirty = True
 
-    def top(self, tok, n=30, weekly=False):
+    def top(self, tok, n=500, weekly=False):   # ランキングは全員ぶん（多すぎるときだけ 500人まで）
         if weekly:
             self.roll_week()
         rows = sorted((self.wk['d'] if weekly else self.data).items(), key=lambda kv: -kv[1]['sc'])
