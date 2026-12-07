@@ -1,4 +1,8 @@
-// BGM（WebAudio でその場で演奏。音声ファイル不要）
+// BGM
+//   ふだんは AI（Stable Audio 3）で作った曲（assets/bgm/*.m4a）を流す。
+//     タイトル・メニュー → title / 戦いの最中 → field / 百鬼夜行・ボスが近いとき → hot
+//   曲が読めなかったときは、下の「その場で演奏する曲」（Synth）で戦いの最中だけ鳴らす（前と同じ）。
+// ---- その場で演奏する曲（WebAudio。音声ファイル不要）----
 // 和の音階（都節：レ・ミ♭・ソ・ラ・シ♭）で、太鼓・三味線・琴風の音を重ねた妖怪っぽい曲。
 // 百鬼夜行やボスが近いときは、テンポが上がって太鼓が激しくなる。
 (function () {
@@ -22,7 +26,7 @@
   const ROOTS = [0, -4, -7, -5]; // 小節ごとのベース（レ・シ♭・ソ・ラ）
   const BASS_STEPS = [0, 3, 6, 8, 11, 14];
 
-  const Bgm = {
+  const Synth = {
     on: false, hot: false, hotTarget: false, step: 0, next: 0, timer: null, master: null, section: 0,
     vol: 0.5,
     start() {
@@ -170,5 +174,95 @@
       });
     },
   };
+
+  // ---- 音声ファイルの曲 ----
+  const V = () => (window.GV && window.GV !== '__VERSION__' ? '?v=' + window.GV : '');
+  const TRACKS = { title: 'assets/bgm/title.m4a', field: 'assets/bgm/field.m4a', hot: 'assets/bgm/hot.m4a' };
+  const LEVEL = { title: 0.55, field: 0.5, hot: 0.55 };   // 効果音とのつりあい
+  const FADE = 1200;
+
+  const Bgm = {
+    vol: (() => { let m = 1; try { m = parseFloat(localStorage.getItem('nakama_bgm') || '1'); } catch (e) { /* noop */ } return isNaN(m) ? 1 : m; })(),
+    want: null,          // 今ほしい曲 'title' | 'field' | 'hot' | null
+    inGame: false,
+    hotTarget: false, calmSince: 0,
+    els: {}, broken: {}, cur: null,
+    _el(k) {
+      if (this.els[k]) return this.els[k];
+      if (window.Sfx) Sfx.init();      // 音の通り道を先に作る（iPhone は これを通さないと音量を変えられない）
+      const el = new Audio(TRACKS[k] + V());
+      el.loop = true; el.preload = 'auto'; el._v = 0; el._k = k;
+      const c = window.Sfx && Sfx.ctx;
+      try { if (c) { el._g = c.createGain(); el._g.gain.value = 0; c.createMediaElementSource(el).connect(el._g).connect(c.destination); } } catch (e) { el._g = null; }
+      if (!el._g) el.volume = 0;
+      el.addEventListener('error', () => { this.broken[k] = true; if (this.cur === el) this.cur = null; this.sync(); });
+      return (this.els[k] = el);
+    },
+    _set(el, v) {
+      el._v = v;
+      const out = v * LEVEL[el._k] * this.vol * this.vol;
+      if (el._g) el._g.gain.value = out; else el.volume = Math.max(0, Math.min(1, out));
+    },
+    _fade(el, to, ms, then) {
+      clearInterval(el._fade);
+      const from = el._v, t0 = performance.now();
+      el._fade = setInterval(() => {
+        const k = Math.min(1, (performance.now() - t0) / ms);
+        this._set(el, from + (to - from) * k);
+        if (k >= 1) { clearInterval(el._fade); if (then) then(); }
+      }, 40);
+    },
+    // ほしい曲に合わせて、流す・止める・切りかえる
+    sync() {
+      let k = this.want;
+      if (document.hidden || this.vol <= 0) k = null;
+      if (k && this.broken[k]) {
+        // 曲が読めない: 戦いの最中は その場で演奏する曲にする
+        if (this.inGame && !Synth.on) { Synth.vol = this.vol; Synth.start(); }
+        Synth.intense(this.want === 'hot');
+        k = null;
+      } else if (Synth.on && (!this.inGame || k)) Synth.stop();
+      if (this.cur && this.cur._k !== k) {
+        const old = this.cur; this.cur = null;
+        this._fade(old, 0, FADE * 0.8, () => old.pause());
+      }
+      if (!k) return;
+      const el = this._el(k);
+      if (this.cur !== el) {
+        this.cur = el;
+        if (el.paused) el.play().catch(() => { /* まだ鳴らせない（画面をさわるまで待つ）*/ });
+        this._fade(el, 1, FADE);
+      } else if (el.paused) el.play().catch(() => {});
+    },
+    // タイトル・メニュー
+    title() { this.inGame = false; this.want = 'title'; this.sync(); },
+    // 戦いが始まった / 終わった（前と同じ呼び方）
+    start() { this.inGame = true; this.hotTarget = false; this.want = 'field'; this.sync(); },
+    stop() { this.inGame = false; this.want = null; this.sync(); },
+    // 百鬼夜行・ボスが近いとき。はげしい曲へはすぐ、もどるのは 4秒おちついてから（行ったり来たりしないように）
+    intense(v) {
+      if (!this.inGame) return;
+      const now = performance.now();
+      if (v) { this.calmSince = 0; if (this.want !== 'hot') { this.want = 'hot'; this.sync(); } return; }
+      if (this.want !== 'hot') return;
+      if (!this.calmSince) this.calmSince = now;
+      if (now - this.calmSince > 4000) { this.want = 'field'; this.sync(); }
+    },
+    // 音量（0 / 0.5 / 1 を切り替え）
+    toggle() {
+      this.vol = this.vol >= 1 ? 0 : this.vol > 0 ? 1 : 0.5;
+      try { localStorage.setItem('nakama_bgm', String(this.vol)); } catch (e) { /* noop */ }
+      Synth.vol = this.vol;
+      if (Synth.master && Sfx.ctx) Synth.master.gain.setTargetAtTime(0.5 * this.vol, Sfx.ctx.currentTime, 0.1);
+      if (this.cur) this._set(this.cur, this.cur._v);
+      this.sync();
+      return this.vol;
+    },
+  };
+  // ブラウザは 画面をさわるまで 音を出せない。さわったら 鳴らしなおす
+  const kick = () => { if (window.Sfx && Sfx.ctx && Sfx.ctx.state === 'suspended') Sfx.ctx.resume(); if (Bgm.want && (!Bgm.cur || Bgm.cur.paused)) Bgm.sync(); };
+  document.addEventListener('pointerdown', kick, true);
+  document.addEventListener('keydown', kick, true);
+  document.addEventListener('visibilitychange', () => Bgm.sync());
   window.Bgm = Bgm;
 })();

@@ -283,6 +283,7 @@
       if (!GD.SPECIES[this.sp] || !Unlock.ok(this.sp)) this.sp = 'gekomaru';
       this.connecting = false;
       this.build();
+      if (window.Bgm) Bgm.title(); // タイトル・メニューの曲
       UI.warmGlyphs(); // 遊び始める前に絵文字を用意（開始直後に止まらないように）
       this.onResize = () => {
         // 名前の入力中（スマホのキーボードが出て画面サイズが変わったとき）は作り直さず、閉じてから
@@ -904,6 +905,7 @@
     init(data) { this.d = data; }
     create() {
       const d = this.d, w = this.scale.width, h = this.scale.height;
+      if (window.Bgm) Bgm.title();
       this.sp = d.session.sp || store.get('sp', 'gekomaru');
       if (!Unlock.ok(this.sp)) this.sp = 'gekomaru';
       this.add.rectangle(-w, -h, w * 3, h * 3, 0x1d1020, 0.55).setOrigin(0);
