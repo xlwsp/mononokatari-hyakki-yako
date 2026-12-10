@@ -192,6 +192,8 @@
   const feedback = d => ask('fb', 'fbok', d);
   // サーバーの様子（{maint: true/false}）
   const ping = () => ask('ping', 'pong');
+  // 開発者モード（合言葉のある端末だけ。サーバーが合言葉を確かめる）：自分のデータを書きかえる
+  const dev = (op, extra) => ask('dev', 'dev', Object.assign({ op }, extra || {}));
 
   function openSession(url, name, sp, cont) {
     return new Promise((resolve, reject) => {
@@ -212,5 +214,5 @@
     });
   }
 
-  window.Net = { Relay, Session, connect, saveInfo, highScores, profile, gacha, equip, awaken, cosmetic, title, feedback, ping, consBuy, consBag, records };
+  window.Net = { Relay, Session, connect, saveInfo, highScores, profile, gacha, equip, awaken, cosmetic, title, feedback, ping, consBuy, consBag, records, dev };
 })();

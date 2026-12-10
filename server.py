@@ -280,6 +280,23 @@ class HighScores:
         self.data[tok] = {'n': name, 'sc': sc, 'sp': str(d.get('sp', '')), 'lv': int(d.get('lv', 1)), 'ev': 1 if d.get('ev') else 0, 't': int(time.time())}
         self.dirty = True
 
+    def dev_set(self, tok, name, sc, sp, weekly):
+        """開発者モード：自分のハイスコアを好きな点に（sc<0 なら消す）"""
+        self.roll_week()
+        d = self.wk['d'] if weekly else self.data
+        if sc < 0:
+            d.pop(tok, None)
+        else:
+            old = d.get(tok, {})
+            d[tok] = {'n': name or old.get('n') or '開発者', 'sc': sc, 'sp': sp or old.get('sp', 'gekomaru'),
+                      'lv': old.get('lv', 1), 'ev': old.get('ev', 0), 't': int(time.time())}
+            if weekly:
+                d[tok].pop('t')
+        if weekly:
+            self.wk_dirty = True
+        else:
+            self.dirty = True
+
     def top(self, tok, n=500, weekly=False):   # ランキングは全員ぶん（多すぎるときだけ 500人まで）
         if weekly:
             self.roll_week()
@@ -661,6 +678,54 @@ class Profiles:
         for sp in GOD_CHARS:
             ch.setdefault(sp, 0)
         self.dirty = True
+
+    def dev_op(self, tok, op, m):
+        """開発者モード（合言葉を確かめたあとだけ呼ぶ）：自分のデータを何でも書きかえる"""
+        p = self.get(tok)
+        if op == 'pts':
+            p['pts'] = max(0, min(10 ** 9, safe_int(m.get('v'))))
+        elif op == 'chars':     # 妖怪を全員 ★5 に（神キャラも）
+            for _, sps in CHARA_TIERS:
+                for sp in sps:
+                    p['chars'][sp] = max(p['chars'].get(sp, 0), STAR_MAX_DUPS)
+            for sp in GOD_CHARS:
+                p['chars'][sp] = max(p['chars'].get(sp, 0), STAR_MAX_DUPS)
+        elif op == 'awake':     # 持っている妖怪を全員 覚醒MAX
+            aw = p.setdefault('aw', {})
+            for sp in p['chars']:
+                aw[sp] = AWAKE_MAX
+        elif op == 'items':     # 装備を全種類・全レア度、＋MAX まで
+            for t in range(ITEM_TYPES):
+                for r in range(len(RARITY_RATES)):
+                    k = '%d_%d' % (t, r)
+                    p['inv'][k] = max(p['inv'].get(k, 0), ITEM_PLUS_MAX + 1)
+        elif op == 'cos':       # 着せ替え・ピンズを全部
+            own = p.setdefault('cos', [])
+            for slot, prices in COSMETICS.items():
+                for i in range(1, len(prices) + 1):
+                    k = '%s:%d' % (slot, i)
+                    if k not in own:
+                        own.append(k)
+        elif op == 'ach':       # 実績（称号）を全部。ごほうびのポイントは入れない
+            have = p.setdefault('ach', [])
+            for a in ACHIEVEMENTS:
+                if a[0] not in have:
+                    have.append(a[0])
+        elif op == 'cons':      # 道具を全部 99個
+            cons = p.setdefault('cons', {})
+            for k in CONSUMABLES:
+                cons[k] = CONS_MAX
+        elif op == 'raw':       # 中身をまるごと入れかえ
+            d = m.get('p')
+            if not (isinstance(d, dict) and isinstance(d.get('pts'), int) and isinstance(d.get('inv'), dict)
+                    and isinstance(d.get('eq'), dict) and isinstance(d.get('chars'), dict)):
+                return 'ng'
+            self.data[tok] = d
+        elif op == 'reset':     # 最初から
+            self.data.pop(tok, None)
+            self.get(tok)
+        self.dirty = True
+        return 'ok'
 
     def gacha_special(self, tok):
         p = self.get(tok)
@@ -1336,6 +1401,26 @@ def handle_msg(c: Client, text: str):
         # ハイスコアランキング
         tok = m.get('tok')
         c.send({'t': 'hs', 'd': highscores.top(tok if valid_tok(tok) else None, weekly=bool(m.get('w')))})
+    elif t == 'dev':
+        # 開発者モード（合言葉の SHA-256 が合う端末だけ）。自分のデータを何でも書きかえる
+        tok = m.get('tok')
+        dk = m.get('dk')
+        if not (valid_tok(tok) and isinstance(dk, str) and len(dk) < 100
+                and hashlib.sha256(dk.encode('utf-8')).hexdigest() == DEV_KEY_HASH):
+            c.send({'t': 'dev', 'd': {'ng': 1}})
+            return
+        op = m.get('op')
+        r = 'ok'
+        if op in ('hs', 'hsw'):
+            nm = ''.join(ch for ch in str(m.get('n') or '') if ch >= ' ').strip()[:12]
+            sp = m.get('sp') if m.get('sp') in SPECIES_LIST + GOD_CHARS else ''
+            highscores.dev_set(tok, nm, max(-1, min(10 ** 9, safe_int(m.get('sc')))), sp, op == 'hsw')
+        elif op and op != 'get':
+            r = profiles.dev_op(tok, op, m)
+        if op and op != 'get':
+            log('[dev]', op, r)
+        highscores.roll_week()
+        c.send({'t': 'dev', 'd': {'r': r, 'p': profiles.get(tok), 'hs': highscores.data.get(tok), 'wk': highscores.wk['d'].get(tok)}})
     elif t == 'save?':
         # タイトル画面用：続きからのデータがあるか
         tok = m.get('tok')
